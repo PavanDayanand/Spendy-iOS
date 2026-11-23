@@ -78,26 +78,19 @@ enum SpendyColors {
         dark: UIColor(white: 30.0/255.0, alpha: 1.0)       // Neutral raised grey
     ))
 
-    // Sheet Card Surfaces
-    static let sheetCardBackground = Color(uiColor: .dynamic(
-        light: UIColor(white: 1.0, alpha: 1.0),                                               // #FFFFFF
-        dark: UIColor(white: 18.0/255.0, alpha: 1.0)      // #121214 Solid
-    ))
+    static let mutedSheetCardBackground = Color(white: 27.0 / 255.0)
+
+    static let solidSheetBackground = Color(uiColor: UIColor { traits in
+        if traits.userInterfaceStyle == .dark {
+            return UIColor(white: 18.0 / 255.0, alpha: 1)
+        }
+        return UIColor.systemGroupedBackground.resolvedColor(with: traits)
+    })
 
     static let surfaceGradientTop = Color(uiColor: .dynamic(
         light: .white,
         dark: UIColor(white: 0.15, alpha: 1)
     ))
-
-    static let sheetBackgroundGradient = LinearGradient(
-        stops: [
-            .init(color: surfaceGradientTop, location: 0),
-            .init(color: sheetCardBackground, location: 0.58),
-            .init(color: sheetCardBackground, location: 1)
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
 
     // Native grouped surfaces adapt to light/dark mode and sheet elevation.
     static let settingsBackground = Color(uiColor: .systemGroupedBackground)

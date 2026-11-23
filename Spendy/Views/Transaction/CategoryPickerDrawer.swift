@@ -104,6 +104,7 @@ struct CategoryPickerDrawer: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 16)
         }
+        .modifier(SpendySheetAppearance())
         .presentationDetents([.fraction(0.88), .large])
         .presentationDragIndicator(.visible)
     }

@@ -7,6 +7,44 @@
 
 import SwiftUI
 
+struct SpendySheetAppearance: ViewModifier {
+    static let preferenceKey = "spendyTranslucentSheets"
+    static let defaults = UserDefaults(suiteName: "group.com.Spendy") ?? .standard
+    @AppStorage(SpendySheetAppearance.preferenceKey, store: SpendySheetAppearance.defaults)
+    private var translucent = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        if translucent {
+            content
+        } else {
+            content
+                .scrollContentBackground(.hidden)
+                .environment(\.spendyMutedSheetCardFill, colorScheme == .dark && contrast == .standard ? SpendyColors.mutedSheetCardBackground : nil)
+                .presentationBackground(SpendyColors.solidSheetBackground)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var spendyMutedSheetCardFill: Color? = nil
+}
+
+struct SpendySheetCardFill: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.spendyMutedSheetCardFill ?? SpendyColors.cardBackgroundSecondary
+    }
+}
+
+struct SpendySheetListRowAppearance: ViewModifier {
+    @Environment(\.spendyMutedSheetCardFill) private var fill
+
+    func body(content: Content) -> some View {
+        content.listRowBackground(fill)
+    }
+}
+
 // MARK: - Native Liquid Glass Modifier
 struct NativeLiquidGlassModifier: ViewModifier {
     var cornerRadius: CGFloat = 20

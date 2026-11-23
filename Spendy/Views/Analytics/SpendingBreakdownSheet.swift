@@ -201,6 +201,7 @@ struct SpendingBreakdownFilter: View {
                     } label: {
                         Label(periodFilter.wrappedValue?.title ?? "Select month", systemImage: "calendar")
                     }
+                    .modifier(SpendySheetListRowAppearance())
                     .accessibilityIdentifier("breakdown-month-filter")
                 }
                 Section {
@@ -208,6 +209,7 @@ struct SpendingBreakdownFilter: View {
                         .accessibilityIdentifier("breakdown-select-all")
                     Button("Clear all") { selectedIDs = [] }
                 }
+                .modifier(SpendySheetListRowAppearance())
                 Section {
                     ForEach(matches) { item in
                         Button {
@@ -230,6 +232,7 @@ struct SpendingBreakdownFilter: View {
                     }
                     if matches.isEmpty { Text("No matches").foregroundStyle(.secondary) }
                 }
+                .modifier(SpendySheetListRowAppearance())
             }
             .navigationTitle(periodFilter == nil ? (byCategory ? "Categories" : "Accounts") : "Filters")
             .navigationBarTitleDisplayMode(.inline)
@@ -250,6 +253,7 @@ struct SpendingBreakdownFilter: View {
             }
         }
         .tint(SpendyColors.textPrimary)
+        .modifier(SpendySheetAppearance())
         .presentationDetents([.medium, .large], selection: $detent)
         .onChange(of: searchFocused) { _, focused in
             if focused { detent = .large }

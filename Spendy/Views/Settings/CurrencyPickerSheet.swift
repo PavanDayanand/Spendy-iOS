@@ -343,6 +343,7 @@ struct CurrencyPickerSheet: View {
                     .padding(.bottom, 16)
             }
             }
+        .modifier(SpendySheetAppearance())
         .presentationDetents([.fraction(0.88), .large])
         .presentationDragIndicator(.visible)
     }

@@ -44,7 +44,13 @@ final class SpendyUITests: XCTestCase {
     }
 
     @MainActor func testSingleHomeRenewalOpensFullInsights() {
-        let app = launch("home-attention-single")
+        let app = launch("home-attention-single", light: true)
+        let about = app.buttons["About spending"]
+        XCTAssertTrue(about.waitForExistence(timeout: 10))
+        about.tap()
+        XCTAssertTrue(app.navigationBars["About spending"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Reading the charts"].exists)
+        app.navigationBars["About spending"].buttons["Done"].tap()
         let insight = app.buttons["home-priority-insight"]
         XCTAssertTrue(insight.waitForExistence(timeout: 10))
         XCTAssertTrue(insight.label.contains("Today Music renews today"))
@@ -53,6 +59,10 @@ final class SpendyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Needs your attention"].exists)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Today Music renews today")).firstMatch.exists)
         XCTAssertTrue(app.buttons["View spending details"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Home Insights grouped rows in light mode"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     @MainActor func testHiddenAmountsKeepFullInsightsAccessible() {

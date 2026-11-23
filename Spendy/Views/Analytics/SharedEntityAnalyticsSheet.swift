@@ -396,7 +396,7 @@ struct SharedEntityAnalyticsSheet: View {
         ZStack(alignment: .top) {
             sheetBackgroundColor.ignoresSafeArea()
 
-            if !entity.isAccount && colorScheme == .dark {
+            if colorScheme == .dark {
                 LinearGradient(
                     colors: [SpendyColors.surfaceGradientTop, sheetBackgroundColor],
                     startPoint: .top,

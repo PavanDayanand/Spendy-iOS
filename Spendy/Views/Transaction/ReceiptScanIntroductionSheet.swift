@@ -45,6 +45,7 @@ struct ReceiptScanIntroductionSheet: View {
         }
         .padding(24)
         .foregroundStyle(SpendyColors.textPrimary)
+        .modifier(SpendySheetAppearance())
         .presentationDetents([.height(610), .large])
         .presentationDragIndicator(.hidden)
         .accessibilityElement(children: .contain)

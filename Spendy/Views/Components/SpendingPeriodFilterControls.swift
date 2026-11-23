@@ -72,6 +72,7 @@ struct SpendingPeriodFilterSheet: View {
                 }
         }
         .tint(SpendyColors.textPrimary)
+        .modifier(SpendySheetAppearance())
         .presentationDetents([.height(240)])
         .presentationDragIndicator(.visible)
     }

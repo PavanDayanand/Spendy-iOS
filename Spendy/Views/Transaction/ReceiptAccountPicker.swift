@@ -135,6 +135,7 @@ struct ReceiptAccountPicker: View {
                 }
             }
         }
+        .modifier(SpendySheetAppearance())
         .presentationDetents([.fraction(0.55), .medium])
         .presentationDragIndicator(.visible)
     }

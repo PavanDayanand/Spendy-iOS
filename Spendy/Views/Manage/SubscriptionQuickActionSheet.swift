@@ -61,7 +61,7 @@ struct SubscriptionQuickActionSheet: View {
             }
             .scrollEdgeEffectStyle(.soft, for: .bottom)
         }
-        .presentationBackground(SpendyColors.sheetBackgroundGradient)
+        .modifier(SpendySheetAppearance())
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(530), .large])
         .presentationDragIndicator(.visible)
         .subscriptionDeleteConfirmation($subscriptionToDelete) { item in
@@ -201,7 +201,7 @@ struct SubscriptionQuickActionSheet: View {
             detailRow("Total spent", value: totalSpent.formattedCurrency(symbol: store.currencySymbol))
         }
         .padding(.horizontal, 16)
-        .background(SpendyColors.cardBackgroundSecondary, in: RoundedRectangle(cornerRadius: 18))
+        .background(SpendySheetCardFill(), in: RoundedRectangle(cornerRadius: 18))
     }
 
     private func detailRow(_ label: String, value: String) -> some View {

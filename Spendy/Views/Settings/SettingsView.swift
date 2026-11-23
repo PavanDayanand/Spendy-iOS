@@ -22,6 +22,8 @@ enum SettingsDestination: Hashable {
 struct SettingsView: View {
     @Environment(ExpenseStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(SpendySheetAppearance.preferenceKey, store: SpendySheetAppearance.defaults)
+    private var translucentSheets = false
 
     var initialDestination: SettingsDestination? = nil
     @State private var navigationPath: NavigationPath
@@ -79,6 +81,18 @@ struct SettingsView: View {
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("settings-appearance")
                             .accessibilityValue(store.appearanceMode.rawValue)
+                            groupDivider
+                            Toggle(isOn: $translucentSheets) {
+                                HStack(spacing: 14) {
+                                    rowIcon("square.on.square")
+                                    Text("Translucent sheets").font(.body.weight(.medium))
+                                }
+                            }
+                            .tint(SpendyColors.switchTint)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .frame(minHeight: 52)
+                            .accessibilityIdentifier("settings-translucent-sheets")
                             groupDivider
                             NavigationLink(value: SettingsDestination.insights) {
                                 linkRow(icon: SpendyInsightBrandMark.symbol, title: "Spendy Insights", value: store.insightsEnabled ? "On" : "Off")

@@ -100,7 +100,7 @@ struct AddSubscriptionSheet: View {
             }
             .scrollEdgeEffectStyle(.soft, for: .bottom)
         }
-        .presentationBackground(SpendyColors.sheetBackgroundGradient)
+        .modifier(SpendySheetAppearance())
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.fraction(0.78), .large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(hasUnsavedChanges)
@@ -255,7 +255,7 @@ struct AddSubscriptionSheet: View {
                 .frame(minHeight: 34)
             }
             .padding(16)
-            .background(SpendyColors.cardBackgroundSecondary, in: RoundedRectangle(cornerRadius: 20))
+            .background(SpendySheetCardFill(), in: RoundedRectangle(cornerRadius: 20))
         }
     }
 
@@ -321,7 +321,7 @@ struct AddSubscriptionSheet: View {
             }
         }
         .padding(.horizontal, 16)
-        .background(SpendyColors.cardBackgroundSecondary, in: RoundedRectangle(cornerRadius: 20))
+        .background(SpendySheetCardFill(), in: RoundedRectangle(cornerRadius: 20))
     }
 
     private func menuRow(

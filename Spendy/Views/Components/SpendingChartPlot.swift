@@ -143,39 +143,45 @@ struct SpendingChartInfoSheet: View {
                     Section {
                         Text("Keep recording expenses to discover personalized insights from your activity.")
                     }
+                    .modifier(SpendySheetListRowAppearance())
                 }
                 if insightsOnly, let onViewSpending {
                     Section { Button("View spending details", action: onViewSpending) }
+                        .modifier(SpendySheetListRowAppearance())
                 }
                 if !insightsOnly {
-                Section("Reading the charts") {
-                    Text("Home starts with six months of recorded spending. Use the calendar to see a specific month. Taller bars mean more spending.")
-                    Text("‘To date’ marks the unfinished period. Its total grows as you record expenses.")
-                    Text("Hold a chart, then slide to preview a period. Release to return to the full total.")
-                    Text("Open Analytics to change the time period and explore category or account breakdowns.")
-                    Text("Category rows show recorded expense counts and totals for the selected account and period.")
-                }
-                Section("Recorded spending") {
-                    Text("Expense transactions in \(accountLabel), using your app currency. Income and transfers are excluded. Future-dated transactions are included only when their date arrives.")
-                    Text("The chart reflects what you’ve recorded in Spendy. A day without an entry may not mean you spent nothing.")
-                }
-                Section("Period") {
-                    Text(snapshot.rangeLabel)
-                    if !amountsHidden {
-                        LabeledContent("Recorded total", value: snapshot.total.formattedCurrency(symbol: currencySymbol, decimals: 2))
+                    Section("Reading the charts") {
+                        Text("Home starts with six months of recorded spending. Use the calendar to see a specific month. Taller bars mean more spending.")
+                        Text("‘To date’ marks the unfinished period. Its total grows as you record expenses.")
+                        Text("Hold a chart, then slide to preview a period. Release to return to the full total.")
+                        Text("Open Analytics to change the time period and explore category or account breakdowns.")
+                        Text("Category rows show recorded expense counts and totals for the selected account and period.")
                     }
-                    Text("A period marked ‘To date’ is still in progress. Earlier periods are complete.")
-                }
-                Section("Comparison") {
-                    Text(snapshot.isInProgress
-                        ? "Compared with the same elapsed days and time in the previous \(snapshot.period.rawValue). If that period is shorter, the comparison ends at its last moment."
-                        : "Compared with the complete previous \(snapshot.period.rawValue).")
-                    Text(snapshot.baselineStart.formatted(.dateTime.day().month().year()) + " – " + snapshot.baselineCutoff.formatted(.dateTime.day().month().year().hour().minute()))
-                    if !amountsHidden {
-                        LabeledContent("Previous spending", value: snapshot.baselineTotal.formattedCurrency(symbol: currencySymbol, decimals: 2))
+                    .modifier(SpendySheetListRowAppearance())
+                    Section("Recorded spending") {
+                        Text("Expense transactions in \(accountLabel), using your app currency. Income and transfers are excluded. Future-dated transactions are included only when their date arrives.")
+                        Text("The chart reflects what you’ve recorded in Spendy. A day without an entry may not mean you spent nothing.")
                     }
-                    Text("‘Less spent’ describes recorded expenses, not money saved. Refunds recorded as income do not reduce this expense total.")
-                }
+                    .modifier(SpendySheetListRowAppearance())
+                    Section("Period") {
+                        Text(snapshot.rangeLabel)
+                        if !amountsHidden {
+                            LabeledContent("Recorded total", value: snapshot.total.formattedCurrency(symbol: currencySymbol, decimals: 2))
+                        }
+                        Text("A period marked ‘To date’ is still in progress. Earlier periods are complete.")
+                    }
+                    .modifier(SpendySheetListRowAppearance())
+                    Section("Comparison") {
+                        Text(snapshot.isInProgress
+                            ? "Compared with the same elapsed days and time in the previous \(snapshot.period.rawValue). If that period is shorter, the comparison ends at its last moment."
+                            : "Compared with the complete previous \(snapshot.period.rawValue).")
+                        Text(snapshot.baselineStart.formatted(.dateTime.day().month().year()) + " – " + snapshot.baselineCutoff.formatted(.dateTime.day().month().year().hour().minute()))
+                        if !amountsHidden {
+                            LabeledContent("Previous spending", value: snapshot.baselineTotal.formattedCurrency(symbol: currencySymbol, decimals: 2))
+                        }
+                        Text("‘Less spent’ describes recorded expenses, not money saved. Refunds recorded as income do not reduce this expense total.")
+                    }
+                    .modifier(SpendySheetListRowAppearance())
                 }
             }
             .navigationTitle(insightsOnly ? "Spendy insights" : "About spending")
@@ -183,6 +189,7 @@ struct SpendingChartInfoSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .tint(SpendyColors.textPrimary)
         }
+        .modifier(SpendySheetAppearance())
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -199,6 +206,7 @@ struct SpendingChartInfoSheet: View {
                 }
             }
             .padding(.vertical, 4)
+            .modifier(SpendySheetListRowAppearance())
         }
     }
 

@@ -127,7 +127,7 @@ struct TransactionDetailSheet: View {
         } message: {
             Text("Are you sure you want to delete this transaction? This cannot be undone.")
         }
-        .presentationBackground(SpendyColors.sheetBackgroundGradient)
+        .modifier(SpendySheetAppearance())
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(500), .large])
         .presentationDragIndicator(.visible)
         .onChange(of: store.transactions) { _, newTransactions in

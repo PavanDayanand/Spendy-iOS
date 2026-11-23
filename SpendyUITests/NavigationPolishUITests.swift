@@ -71,6 +71,41 @@ final class NavigationPolishUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home-profile"].waitForExistence(timeout: 5))
     }
 
+    @MainActor func testTranslucentSheetPreferencePersists() {
+        let app = launch()
+        func openSettings() -> XCUIElement {
+            app.buttons["home-profile"].tap()
+            let toggle = app.switches["settings-translucent-sheets"]
+            for _ in 0..<3 {
+                if toggle.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(toggle.isHittable)
+            return toggle
+        }
+
+        var toggle = openSettings()
+        let originalValue = toggle.value as? String
+        if originalValue != "1" { toggle.tap() }
+        XCTAssertEqual(toggle.value as? String, "1")
+        app.terminate()
+        app.launch()
+
+        toggle = openSettings()
+        XCTAssertEqual(toggle.value as? String, "1")
+        app.navigationBars["Settings"].buttons["Close"].tap()
+        app.buttons["Subscriptions"].tap()
+        app.buttons["subscriptions-add"].tap()
+        XCTAssertTrue(app.staticTexts["New Subscription"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Create Subscription"].isHittable)
+        capture(app, "New Subscription with translucent sheets")
+        app.buttons["Close"].tap()
+        app.buttons["Home"].tap()
+        toggle = openSettings()
+        if originalValue != "1" { toggle.tap() }
+        XCTAssertEqual(toggle.value as? String, originalValue)
+    }
+
     @MainActor func testLongProfileNameKeepsHomeToolbarReachable() {
         let app = launch()
         let profile = app.buttons["home-profile"]

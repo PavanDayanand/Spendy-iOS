@@ -44,6 +44,7 @@ struct ReceiptNoteEditor: View {
         }
         }
         .tint(SpendyColors.textPrimary)
+        .modifier(SpendySheetAppearance())
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(260), .large])
         .presentationDragIndicator(.visible)
         .onAppear { isFocused = true }

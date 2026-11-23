@@ -117,7 +117,7 @@ struct ReceiptReviewView: View {
         }
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(570), .large])
         .presentationDragIndicator(.hidden)
-        .presentationBackground(SpendyColors.sheetBackgroundGradient)
+        .modifier(SpendySheetAppearance())
         .alert(showCurrencyNotice ? "Different currency detected" : "Could not add receipt",
                isPresented: Binding(get: { showCurrencyNotice || addError != nil }, set: {
                    if !$0 { showCurrencyNotice = false; addError = nil }
@@ -253,7 +253,7 @@ struct ReceiptReviewView: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(SpendyColors.textSecondary)
                     .padding(16)
-                    .background(SpendyColors.cardBackgroundSecondary, in: RoundedRectangle(cornerRadius: 18))
+                    .background(SpendySheetCardFill(), in: RoundedRectangle(cornerRadius: 18))
                     .accessibilityIdentifier("receipt-review-image")
                 }
             }
@@ -353,7 +353,7 @@ struct ReceiptReviewView: View {
         .padding(.horizontal, 18)
         .background {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(SpendyColors.cardBackgroundSecondary)
+                .fill(SpendySheetCardFill())
                 .overlay {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .stroke(SpendyColors.separator, lineWidth: 0.8)
@@ -382,7 +382,7 @@ struct ReceiptReviewView: View {
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(SpendyColors.textPrimary)
         .padding(18)
-        .background(SpendyColors.cardBackgroundSecondary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(SpendySheetCardFill(), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private var cardDivider: some View {

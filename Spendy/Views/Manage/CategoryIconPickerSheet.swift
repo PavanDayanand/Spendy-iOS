@@ -255,6 +255,7 @@ struct CategoryIconPickerSheet: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
         }
+        .modifier(SpendySheetAppearance())
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.fraction(0.88), .large])
         .presentationDragIndicator(.visible)
         .onChange(of: selectedPhotoItem) { _, newItem in

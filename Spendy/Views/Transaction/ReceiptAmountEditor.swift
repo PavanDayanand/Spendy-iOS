@@ -42,6 +42,7 @@ struct ReceiptAmountEditor: View {
         }
         }
         .tint(SpendyColors.textPrimary)
+        .modifier(SpendySheetAppearance())
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(280), .large])
         .presentationDragIndicator(.visible)
     }

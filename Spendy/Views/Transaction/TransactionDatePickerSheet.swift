@@ -26,6 +26,7 @@ struct TransactionDatePickerSheet: View {
                 }
             }
         }
+        .modifier(SpendySheetAppearance())
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(460), .large])
         .presentationDragIndicator(.visible)
         .onChange(of: selectedDate) { _, _ in dismiss() }
