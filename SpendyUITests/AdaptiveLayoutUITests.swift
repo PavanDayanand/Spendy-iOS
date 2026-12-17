@@ -230,6 +230,91 @@ final class AdaptiveLayoutUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 5))
     }
 
+    @MainActor func testCreationSheetsKeepFieldsAndActionsAboveKeyboard() {
+        continueAfterFailure = false
+        let app = launch(systemNavigation: true)
+        app.buttons["home-profile"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Accounts")).firstMatch.tap()
+        app.buttons["Add Account"].firstMatch.tap()
+        verifyDraftField("Account name", in: app)
+        closeDiscardingDraft(in: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Categories,")).firstMatch.tap()
+        for (action, field) in [("Create a Category", "Category name"), ("Create a Folder", "Folder name")] {
+            app.buttons["Add Options Menu"].tap()
+            app.buttons[action].tap()
+            verifyDraftField(field, in: app)
+            closeDiscardingDraft(in: app)
+        }
+        let search = app.textFields["Search categories"]
+        search.tap()
+        search.typeText("Groceries")
+        XCTAssertTrue(app.buttons["Groceries, expense category"].waitForExistence(timeout: 5))
+        XCTAssertTrue(search.isHittable)
+        XCTAssertLessThanOrEqual(search.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        capture(app, "Category search reserves keyboard and control space")
+    }
+
+    @MainActor private func verifyDraftField(_ name: String, in app: XCUIApplication) {
+        let field = app.textFields[name]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "The sheet must contain its form.")
+        field.tap()
+        field.typeText("Layout check")
+        let create = app.buttons["Create"]
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(create.isHittable)
+        XCTAssertTrue(create.isEnabled)
+        XCTAssertLessThanOrEqual(create.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        XCTAssertLessThanOrEqual(field.frame.maxY, create.frame.minY)
+        capture(app, "\(name) and Create above keyboard")
+    }
+
+    @MainActor private func closeDiscardingDraft(in app: XCUIApplication) {
+        let close = app.buttons.matching(identifier: "Close").allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(close)
+        close?.tap()
+        app.alerts["Discard Changes?"].buttons["Discard Changes"].tap()
+    }
+
+    @MainActor func testReceiptCategorySearchAndReviewKeepControlsReachable() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["SPENDY_UI_TEST_MODE"] = "analytics"
+        app.launchEnvironment["SPENDY_UI_TEST_RECEIPT_INTRO"] = "seen"
+        app.launchEnvironment["SPENDY_DISABLE_INSIGHT_ROTATION"] = "1"
+        app.launchEnvironment["SPENDY_UI_TEST_RECEIPT_TEXT"] = "Paytm\nPaid Successfully\nRs. 750\nTo\nCorner Cafe\n12 Oct 2026\nUPI Ref No: 123456789012"
+        app.launch()
+        app.buttons["Add Transaction"].tap()
+        app.buttons["Add receipt"].tap()
+        app.buttons["Paste image"].tap()
+        let note = app.buttons["receipt-review-note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 20))
+        app.buttons["receipt-review-category"].tap()
+        let search = app.textFields["Search category"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Groceries")
+        let groceries = app.buttons["category-picker-groceries"]
+        XCTAssertTrue(groceries.waitForExistence(timeout: 5))
+        XCTAssertTrue(groceries.isHittable)
+        XCTAssertLessThanOrEqual(groceries.frame.maxY, search.frame.minY)
+        capture(app, "Receipt category search and results above keyboard")
+        groceries.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["receipt-review-category"].value as? String, "Groceries")
+        let close = app.buttons.matching(identifier: "Close").allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(close, "Receipt review must retain a reachable Close control.")
+        let add = app.buttons["add-scanned-receipt"]
+        XCTAssertTrue(add.isHittable)
+        XCTAssertTrue(app.frame.contains(add.frame))
+        let title = app.staticTexts["receipt-review-title"]
+        XCTAssertTrue(title.exists)
+        XCTAssertLessThanOrEqual(title.frame.maxY, note.frame.minY)
+        capture(app, "Receipt report between native header and action bars")
+        close?.tap()
+        XCTAssertTrue(app.buttons["Add receipt"].waitForExistence(timeout: 5))
+    }
+
     @MainActor private func tab(_ title: String, in app: XCUIApplication) -> XCUIElement {
         // iPad's floating native tabs can be exposed as cells rather than a TabBar.
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch

@@ -17,6 +17,44 @@ struct ReceiptScannerSheet: View {
                 AnyView(AddCategorySheet(defaultType: type, onCreated: created))
             },
             initialAccountId: initialAccountId, initialCategoryId: initialCategoryId,
+            previousCategory: { result in
+                ReceiptCategoryMatcher.previousCategoryID(merchant: result.merchantName, type: result.transactionType,
+                    transactions: store.transactions, categories: store.categories)
+            },
             onEditResult: onEditResult, onAddResult: onAddResult)
+    }
+}
+
+
+/// Keeps capture and review inside the same presented sheet.
+struct ReceiptCameraFlow<Review: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var capturedImage: UIImage?
+
+    var onCancel: () -> Void
+    var onChoosePhoto: () -> Void
+    @ViewBuilder var review: (UIImage) -> Review
+
+    var body: some View {
+        ZStack {
+            if let capturedImage {
+                review(capturedImage)
+                    .transition(.opacity)
+            } else {
+                ReceiptCameraCaptureView { image in
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                        capturedImage = image
+                    }
+                } onCancel: {
+                    onCancel()
+                } onChoosePhoto: {
+                    onChoosePhoto()
+                }
+                .presentationDetents([.fraction(0.72)])
+                .presentationBackground(.clear)
+                .transition(.opacity)
+            }
+        }
+        .presentationDragIndicator(.hidden)
     }
 }

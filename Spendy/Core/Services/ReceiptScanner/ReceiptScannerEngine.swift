@@ -94,6 +94,7 @@ final class ReceiptScannerEngine {
         var recognizedLines: [RecognizedLine] = []
         var hasConflictingTotals = false
         for image in images {
+            guard !Task.isCancelled else { break }
             let cgImage = image.cgImage ?? image.ciImage.flatMap {
                 CIContext().createCGImage($0, from: $0.extent)
             }
@@ -119,19 +120,30 @@ final class ReceiptScannerEngine {
             }
             let originalText = pageLines.map(\.text).joined(separator: "\n")
             let originalEvidence = amountEvidence(pageLines)
-            if !ReceiptAmountParser.isPaymentScreenshot(originalText),
-               originalEvidence.amount == 0 || originalEvidence.priority < 50 || extractMerchantName(from: pageLines, receiptType: .physicalReceipt) == "Merchant",
+            let originalFields = documentFieldEvidence(pageLines, defaultCurrencySymbol: defaultCurrencySymbol)
+            let needsAmountRetry = originalEvidence.amount == 0 || originalEvidence.priority < 50
+            if detectReceiptType(from: pageLines, fullText: originalText) != .paymentScreenshot,
+               !Task.isCancelled,
+               needsAmountRetry || !originalFields.merchant || !originalFields.date,
                let prepared = await Task.detached(priority: .userInitiated, operation: { [workingImage, workingOrientation] in
                    ReceiptImagePreprocessor.documentImage(workingImage, orientation: workingOrientation)
                }).value {
                 let retry = await performVisionOCR(on: prepared, orientation: .up)
                 let retryEvidence = amountEvidence(retry)
-                if originalEvidence.amount > 0, retryEvidence.amount > 0,
+                let retryFields = documentFieldEvidence(retry, defaultCurrencySymbol: defaultCurrencySymbol)
+                let preservesFields = (!originalFields.merchant || retryFields.merchant)
+                    && (!originalFields.date || retryFields.date)
+                let recoversField = (!originalFields.merchant && retryFields.merchant)
+                    || (!originalFields.date && retryFields.date)
+                if needsAmountRetry, originalEvidence.amount > 0, retryEvidence.amount > 0,
                    originalEvidence.priority == retryEvidence.priority, originalEvidence.priority >= 30,
                    abs(originalEvidence.amount - retryEvidence.amount) > 0.01 {
                     hasConflictingTotals = true
-                } else if retryEvidence.amount > 0 && (originalEvidence.amount == 0 || retryEvidence.priority > originalEvidence.priority)
-                            || (retryEvidence.amount == originalEvidence.amount && retry.count > pageLines.count) {
+                } else if (needsAmountRetry && retryEvidence.amount > 0
+                           && (originalEvidence.amount == 0 || retryEvidence.priority > originalEvidence.priority))
+                            || (retryEvidence.amount == originalEvidence.amount
+                                && retryEvidence.priority >= originalEvidence.priority && preservesFields
+                                && (recoversField || (needsAmountRetry && retry.count > pageLines.count))) {
                     // Keep one coordinate space; never mix cropped and original OCR geometry.
                     pageLines = retry
                 }
@@ -263,6 +275,14 @@ final class ReceiptScannerEngine {
         var unresolvedCurrencyGlyph: Bool = false
     }
 
+    private func documentFieldEvidence(_ lines: [RecognizedLine], defaultCurrencySymbol: String) -> (merchant: Bool, date: Bool) {
+        let currency = lines.lazy.compactMap { self.detectCurrencySymbol(in: $0.text) }.first ?? defaultCurrencySymbol
+        return (
+            extractMerchantName(from: lines, receiptType: .physicalReceipt) != "Merchant",
+            extractDate(from: lines, dayFirst: currency == "₹") != nil
+        )
+    }
+
     private func amountEvidence(_ lines: [RecognizedLine]) -> (amount: Double, priority: Int) {
         let parsed = lines.map { ReceiptAmountParser.Line(text: $0.text, bounds: $0.boundingBox, confidence: $0.confidence) }
         let amount = ReceiptAmountParser.total(in: parsed)
@@ -272,12 +292,20 @@ final class ReceiptScannerEngine {
     private func performVisionOCR(on cgImage: CGImage, orientation: CGImagePropertyOrientation) async -> [RecognizedLine] {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-            let request = VNRecognizeTextRequest { request, error in
-                guard error == nil, let observations = request.results as? [VNRecognizedTextObservation] else {
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                request.usesLanguageCorrection = true
+                request.automaticallyDetectsLanguage = true
+                request.customWords = ["PhonePe", "Paytm", "Google Pay", "UPI", "INR", "UTR", "Grand Total", "Payable Amt", "Net Amount", "Bill Total", "CGST", "SGST", "GSTIN", "FSSAI", "Debited", "Credited", "Idli", "Dosa", "Paneer", "Biryani", "Gourmet", "Hospitality", "Collections", "Pvt. Ltd."]
+
+                let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
+                do {
+                    try handler.perform([request])
+                } catch {
                     continuation.resume(returning: [])
                     return
                 }
-                
+                let observations = request.results ?? []
                 // Sort lines top to bottom (Vision Y is 0 at bottom, 1 at top -> descending Y), then left to right (ascending X)
                 // Group rows explicitly; a pairwise fuzzy comparator is not transitive.
                 var rows: [[VNRecognizedTextObservation]] = []
@@ -307,22 +335,9 @@ final class ReceiptScannerEngine {
                 
                 continuation.resume(returning: lines)
             }
-            
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
-            request.automaticallyDetectsLanguage = true
-            request.customWords = ["PhonePe", "Paytm", "Google Pay", "UPI", "INR", "UTR", "Grand Total", "Payable Amt", "Net Amount", "Bill Total", "CGST", "SGST", "GSTIN", "FSSAI", "Debited", "Credited", "Idli", "Dosa", "Paneer", "Biryani", "Gourmet", "Hospitality", "Collections", "Pvt. Ltd."]
-            
-            let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
-                do {
-                    try handler.perform([request])
-                } catch {
-                    continuation.resume(returning: [])
-                }
-            }
         }
     }
-    
+
     // MARK: - Semantic Parsing Logic
     
     private func detectReceiptType(from lines: [RecognizedLine], fullText: String) -> ReceiptType {

@@ -297,6 +297,7 @@ private final class ReceiptCameraModel: NSObject, ObservableObject, AVCapturePho
         let image = photo.fileDataRepresentation().flatMap(UIImage.init(data:))
         Task { @MainActor in
             isCapturing = false
+            guard isActive else { return }
             if let image {
                 onCapture?(image)
             } else {

@@ -53,7 +53,7 @@ struct AddFolderSheet: View {
     }
     
     var body: some View {
-        ZStack(alignment: .bottom) {
+        Group {
             SpendyPinnedHeaderLayout {
 
                 SpendyCreateSheetHeader(
@@ -101,11 +101,13 @@ struct AddFolderSheet: View {
                         }
                     }
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 100)
+                    .padding(.bottom, 12)
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
             
+        }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 SpendyCreatePrimaryButton(
                     title: isEditing ? "Save" : "Create",
@@ -118,6 +120,7 @@ struct AddFolderSheet: View {
                 .padding(.top, 12)
             }
         }
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .modifier(SpendySheetAppearance())
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(350), .large])
         .presentationDragIndicator(.visible)

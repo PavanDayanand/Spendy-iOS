@@ -141,28 +141,14 @@ struct MainTabView: View {
                     receiptSheet = nil
                 }
             case .camera:
-                ReceiptCameraCaptureView { image in
-                    pendingReceiptSheet = .review([image])
-                    receiptSheet = nil
-                } onCancel: {
-                    receiptSheet = nil
-                } onChoosePhoto: {
+                ReceiptCameraFlow(onCancel: { receiptSheet = nil }, onChoosePhoto: {
                     openReceiptPhotosOnDismiss = true
                     receiptSheet = nil
+                }) { image in
+                    receiptReview([image])
                 }
-                .presentationDetents([.fraction(0.72)])
-                .presentationDragIndicator(.hidden)
-                .presentationBackground(.clear)
-                .preferredColorScheme(.dark)
             case .review(let images):
-                ReceiptScannerSheet(images: images,
-                    initialAccountId: store.accounts.first?.id,
-                    initialCategoryId: store.categories.first(where: { $0.type == .expense })?.id,
-                    onEditResult: { result in
-                        pendingReceiptEdit = result
-                        receiptSheet = nil
-                    },
-                    onAddResult: addReceiptTransaction)
+                receiptReview(images)
             }
         }
         .background(ReceiptPhotoPickerPresenter(isPresented: $showReceiptPhotos, onSelect: { image in
@@ -273,6 +259,14 @@ struct MainTabView: View {
         case .photos: showReceiptPhotos = true
         case .camera: receiptSheet = .camera
         }
+    }
+
+    private func receiptReview(_ images: [UIImage]) -> some View {
+        ReceiptScannerSheet(images: images, initialAccountId: store.accounts.first?.id,
+            onEditResult: { result in
+                pendingReceiptEdit = result
+                receiptSheet = nil
+            }, onAddResult: addReceiptTransaction)
     }
 
     private func receiptSheetDismissed() {

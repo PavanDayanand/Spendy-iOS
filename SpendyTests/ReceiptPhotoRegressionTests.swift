@@ -125,10 +125,24 @@ final class ReceiptPhotoRegressionTests: XCTestCase {
         XCTAssertEqual(match("All Season Market", "Biscuits\nNoodles"), "groceries")
         XCTAssertEqual(match("Swiggy", "Dosa\nIdli\nPaneer"), "food_delivery")
         XCTAssertEqual(match("Starbucks", "Latte"), "coffee")
+        XCTAssertEqual(match("KFC", ""), "restaurants")
         XCTAssertNil(match("Unknown", "Water 20.00\nTotal 20.00"))
         XCTAssertNil(match("Barcode Store", "Total 20.00"))
         XCTAssertNil(ReceiptCategoryMatcher.categoryID(merchant: "Unknown", receiptText: "Dosa", categories: [.init(id: "fuel", label: "Fuel")]))
         XCTAssertEqual(ReceiptCategoryMatcher.categoryID(merchant: "Unknown", receiptText: "Dosa", categories: [.init(id: "custom-food", label: "Food")]), "custom-food")
+    }
+
+    @MainActor func testReceiptCategoryReusesConsistentMerchantHistory() {
+        let categories = Category.defaultExpenseCategories
+        let coffee = Transaction(title: "Corner Café", amount: 10, categoryId: "coffee", accountId: "cash")
+        let dining = Transaction(title: "Lunch", amount: 20, categoryId: "restaurants", accountId: "cash", notes: "CORNER CAFE")
+        func suggestion(for transactions: [Transaction]) -> String? {
+            ReceiptCategoryMatcher.previousCategoryID(merchant: "Corner Cafe", type: .expense,
+                transactions: transactions, categories: categories)
+        }
+        XCTAssertEqual(suggestion(for: [coffee]), "coffee")
+        XCTAssertEqual(suggestion(for: [dining]), "restaurants")
+        XCTAssertNil(suggestion(for: [coffee, dining]))
     }
 
     func testMissingReceiptHeaderDoesNotBecomeAnItemOrMetadata() {

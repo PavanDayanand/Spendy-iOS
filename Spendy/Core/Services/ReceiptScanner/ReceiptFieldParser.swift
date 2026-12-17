@@ -28,7 +28,7 @@ enum ReceiptFieldParser {
             $0.text.range(of: #"(?i)\b(item|description|desc|particulars|qty|quantity|subtotal|sub\s+total|grand\s+total|bill\s+total|payable\s+amt|net\s+amount)\b|^\s*[$₹€£]?\s*\d[\d,.]*\s*$"#, options: .regularExpression) != nil
         } ?? lines.count
         let header = lines.prefix(tableStart).filter { line in
-            guard eligible(line.text), line.text.filter(\.isLetter).count >= 4 else { return false }
+            guard eligible(line.text), line.text.filter(\.isLetter).count >= 3 else { return false }
             guard line.bounds != .zero else { return true }
             if let anchor, anchor.bounds != .zero, line.bounds.midY <= anchor.bounds.midY { return false }
             guard let horizontalAnchor, horizontalAnchor.bounds != .zero else { return true }
@@ -57,12 +57,26 @@ enum ReceiptFieldParser {
     }
 
     static func date(in lines: [Line], dayFirst: Bool) -> Date? {
-        let numeric = try! NSRegularExpression(pattern: #"(?<!\d)(\d{1,4})[/.-](\d{1,2})[/.-](\d{2,4})(?!\d)"#)
+        let numeric = try! NSRegularExpression(pattern: #"(?<![\p{L}\d/.-])([0-9]{1,4})\s*[/.-]\s*([0-9]{1,2})\s*[/.-]\s*([0-9]{2,4})(?![\p{L}\d]|[/.-]\d)"#)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
+        // Prefer the transaction date over unrelated dates in the document header.
+        let labels = try! NSRegularExpression(pattern: #"(?i)\b(due\s+date|ship(?:ping)?\s+date|delivery\s+date|exp(?:iry|iration)?\s+date|valid\s+(?:until|through)|printed\s+(?:on|at)|reprint(?:ed)?|original\s+(?:purchase|transaction)\s+date)\b|\b(?:(?:invoice|bill|receipt|transaction|purchase|order|payment)\s+date|paid on|date)\b"#)
+        var dated: [String] = []
+        var unlabeled: [String] = []
         for line in lines {
-            let ns = line.text as NSString
-            for match in numeric.matches(in: line.text, range: NSRange(location: 0, length: ns.length)) {
+            let text = line.text as NSString
+            let matches = labels.matches(in: line.text, range: NSRange(location: 0, length: text.length))
+            unlabeled.append(text.substring(to: matches.first?.range.location ?? text.length))
+            for (index, match) in matches.enumerated() where match.range(at: 1).location == NSNotFound {
+                let start = NSMaxRange(match.range)
+                let end = index + 1 < matches.count ? matches[index + 1].range.location : text.length
+                dated.append(text.substring(with: NSRange(location: start, length: end - start)))
+            }
+        }
+        for line in dated + unlabeled {
+            let ns = line as NSString
+            for match in numeric.matches(in: line, range: NSRange(location: 0, length: ns.length)) {
                 let values = (1...3).map { Int(ns.substring(with: match.range(at: $0)))! }
                 let yearFirst = match.range(at: 1).length == 4
                 var year = yearFirst ? values[0] : values[2]
@@ -77,8 +91,8 @@ enum ReceiptFieldParser {
                    calendar.dateComponents([.year, .month, .day], from: date) == components { return date }
             }
             let pattern = #"\b(?:\d{1,2}\s+[A-Za-z]{3,9},?\s+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})\b"#
-            guard let range = line.text.range(of: pattern, options: .regularExpression) else { continue }
-            let text = String(line.text[range]).replacingOccurrences(of: ",", with: "")
+            guard let range = line.range(of: pattern, options: .regularExpression) else { continue }
+            let text = String(line[range]).replacingOccurrences(of: ",", with: "")
             for format in ["d MMM yyyy", "d MMMM yyyy", "MMM d yyyy", "MMMM d yyyy"] {
                 let formatter = DateFormatter()
                 formatter.locale = Locale(identifier: "en_US_POSIX")

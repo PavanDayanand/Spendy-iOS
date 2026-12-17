@@ -25,7 +25,7 @@ struct CategoryPickerDrawer: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        Group {
             SpendyPinnedHeaderLayout(usesSoftScrollEdge: true) {
                 VStack(spacing: 0) {
                     // Custom Header
@@ -92,18 +92,21 @@ struct CategoryPickerDrawer: View {
                             )
                         }
                         
-                        Spacer(minLength: 88)
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
+                    .padding(.bottom, 12)
                 }
             }
             
+        }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             // Floating Bottom Liquid Glass Search Bar
             floatingSearchBar
                 .padding(.horizontal, 20)
                 .padding(.bottom, 16)
         }
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .modifier(SpendySheetAppearance())
         .presentationDetents([.fraction(0.88), .large])
         .presentationDragIndicator(.visible)
@@ -152,6 +155,7 @@ struct CategoryPickerDrawer: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("category-picker-\(cat.id)")
                     
                     if cat.id != items.last?.id {
                         Divider()

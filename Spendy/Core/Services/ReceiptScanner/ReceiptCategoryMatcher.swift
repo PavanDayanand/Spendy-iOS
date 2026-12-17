@@ -23,7 +23,7 @@ enum ReceiptCategoryMatcher {
               merchants: ["starbucks", "cafe", "café", "coffee", "costa"],
               items: ["espresso", "cappuccino", "latte", "americano"]),
         .init(categories: ["restaurants", "Restaurants", "Dining", "Food & Drink", "Food"],
-              merchants: ["restaurant", "deli", "bistro", "bakery", "kitchen", "grill", "pizza", "burger", "pista house", "brahmins", "chats"],
+              merchants: ["restaurant", "deli", "bistro", "bakery", "kitchen", "grill", "pizza", "burger", "pista house", "brahmins", "chats", "kfc", "mcdonald’s", "mcdonalds", "burger king", "domino’s", "dominos"],
               items: ["dine in", "dinein", "take away", "takeaway", "idli", "dosa", "paneer", "noodles", "masalapuri", "bhelpuri", "burger", "sandwich", "naan", "biryani", "manchurian", "mocktail", "chilli chicken", "fries", "pizza"]),
         .init(categories: ["clothing", "Clothing", "Apparel", "Shopping"],
               merchants: ["zara", "h&m", "apparel", "clothing", "boutique"],
@@ -72,6 +72,20 @@ enum ReceiptCategoryMatcher {
         guard let best = ranked.first,
               ranked.count == 1 || best.value > ranked[1].value else { return nil }
         return best.key
+    }
+
+    static func previousCategoryID(merchant: String, type: TransactionType,
+                                   transactions: [Transaction], categories: [Category]) -> String? {
+        let name = normalized(merchant)
+        guard !["", "merchant", "scanned receipt", "scanned expense"].contains(name) else { return nil }
+        let available = Set(categories.filter { $0.type == type && !$0.isHidden }.map(\.id))
+        var match: String?
+        for transaction in transactions where transaction.type == type && available.contains(transaction.categoryId) {
+            guard normalized(transaction.title) == name || transaction.notes.map(normalized) == name else { continue }
+            if let match, match != transaction.categoryId { return nil }
+            match = transaction.categoryId
+        }
+        return match
     }
 
     private static func normalized(_ text: String) -> String {

@@ -34,7 +34,7 @@ struct EditProfileSheet: View {
     }
     
     var body: some View {
-        ZStack(alignment: .bottom) {
+        Group {
             Group {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 24) {
@@ -48,7 +48,7 @@ struct EditProfileSheet: View {
                         
                     }
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 120) // Clearance for bottom Save button
+                    .padding(.bottom, 12)
                 }
             }
             .onAppear {
@@ -61,7 +61,8 @@ struct EditProfileSheet: View {
                 currencySymbol = store.currencySymbol
             }
             
-            // Bottom Fixed Action Button Container (White Capsule Save Button)
+        }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 bottomSaveButton
                     .padding(.horizontal, 20)
@@ -69,6 +70,7 @@ struct EditProfileSheet: View {
                     .padding(.top, 16)
             }
         }
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .navigationTitle("Edit Profile")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)

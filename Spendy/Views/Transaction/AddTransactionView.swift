@@ -68,7 +68,6 @@ struct AddTransactionView: View {
     @State private var showReceiptPhotos = false
     @State private var openPhotosAfterCamera = false
     @State private var pendingReceiptPhoto: UIImage?
-    @State private var receiptImages: [UIImage] = []
     @State private var receiptImportError: String?
     @State private var dismissAfterReceiptAdd = false
     
@@ -243,10 +242,7 @@ struct AddTransactionView: View {
                 pendingCategoryCreation = false
                 activeSheet = .createCategory
             }
-            if dismissAfterReceiptAdd {
-                dismissAfterReceiptAdd = false
-                dismiss()
-            }
+            finishReceiptAddIfNeeded()
         }) { sheet in
             switch sheet {
             case .category:
@@ -279,39 +275,24 @@ struct AddTransactionView: View {
                     activeSheet = nil
                 }
             case .scanner(let images):
-                ReceiptScannerSheet(
-                    images: images,
-                    initialAccountId: fromAccountId,
-                    initialCategoryId: selectedCategoryId,
-                    onEditResult: { result in applyScanResult(result) },
-                    onAddResult: { result in addScannedTransaction(result) }
-                )
+                receiptReview(images)
             }
         }
         .sheet(isPresented: $showReceiptCamera, onDismiss: {
             if openPhotosAfterCamera {
                 openPhotosAfterCamera = false
                 showReceiptPhotos = true
-            } else {
-                presentCapturedReceipt()
             }
+            finishReceiptAddIfNeeded()
         }) {
-            ReceiptCameraCaptureView { image in
-                receiptImages = [image]
-                showReceiptCamera = false
-            } onCancel: {
-                showReceiptCamera = false
-            } onChoosePhoto: {
+            ReceiptCameraFlow(onCancel: { showReceiptCamera = false }, onChoosePhoto: {
                 openPhotosAfterCamera = true
                 showReceiptCamera = false
+            }) { image in
+                receiptReview([image])
             }
-            .presentationDetents([.fraction(0.72)])
-            .presentationDragIndicator(.hidden)
-            .presentationBackground(.clear)
-            .preferredColorScheme(.dark)
         }
         .background(ReceiptPhotoPickerPresenter(isPresented: $showReceiptPhotos, onSelect: { image in
-            receiptImages = [image]
             pendingReceiptPhoto = image
         }, onDismiss: {
             if let image = pendingReceiptPhoto {
@@ -883,12 +864,10 @@ struct AddTransactionView: View {
                 receiptImportError = "Copy a receipt image first, then choose Paste image again."
                 return
             }
-            receiptImages = [image]
             activeSheet = .scanner([image])
         case .photos:
             showReceiptPhotos = true
         case .camera:
-            receiptImages = []
             showReceiptCamera = true
         }
     }
@@ -896,9 +875,9 @@ struct AddTransactionView: View {
     private var copiedReceiptImage: UIImage? { ReceiptImageClipboard.image }
 
     // MARK: - Apply Scanned Receipt Result
-    private func presentCapturedReceipt() {
-        guard !receiptImages.isEmpty else { return }
-        activeSheet = .scanner(receiptImages)
+    private func receiptReview(_ images: [UIImage]) -> some View {
+        ReceiptScannerSheet(images: images, initialAccountId: fromAccountId, initialCategoryId: selectedCategoryId,
+            onEditResult: applyScanResult, onAddResult: addScannedTransaction)
     }
 
     private func applyScanResult(_ result: ReceiptScanResult) {
@@ -918,6 +897,12 @@ struct AddTransactionView: View {
         if let accId = result.suggestedAccountId, store.accounts.contains(where: { $0.id == accId }) {
             fromAccountId = accId
         }
+    }
+
+    private func finishReceiptAddIfNeeded() {
+        guard dismissAfterReceiptAdd else { return }
+        dismissAfterReceiptAdd = false
+        dismiss()
     }
 
     private func addScannedTransaction(_ result: ReceiptScanResult) {

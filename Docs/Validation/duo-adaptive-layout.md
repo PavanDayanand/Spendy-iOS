@@ -85,3 +85,37 @@ VERDICT: PASS — scoped build, layout checks, and Duo sheet flows. Physical-pho
 Supersedes the medium-sheet behavior above: Settings again opens at full height. Edit Profile and Monthly Receipt are destinations in the existing Settings navigation stack, with Back navigation rather than nested sheets. Icon and currency pickers remain sheets.
 
 `/tmp/spendy-settings-pages-back.xcresult`: both Duo UI flows passed, covering receipt push/pop and profile/currency/category/icon navigation. The full-page receipt capture was inspected. The signed iPhone build passed (`/tmp/spendy-settings-pages-phone-build.log`). No physical-phone UI tests were run.
+
+## Safe-area repairs — 28 November 2026
+
+The chat's configured `Spendy` directory no longer exists. The active native checkout is `SpendyIOS`; running commands with that explicit working directory restores terminal access. Xcode 27.2 and the iOS 27.2 SDK are installed, already satisfying Apple's 27.1-or-newer full-display build requirement. The SDK remains automatic (`SDKROOT = iphoneos`), and minimum deployment remains iOS 26.5.
+
+Applied Apple's App Resizability skill, exported using `xcrun agent skills export`. Launch-screen generation, all four iPad orientations, and the absence of a full-screen opt-out were checked. Existing native navigation, size classes, container-relative sizing, and guarded ArrangementView/reserved-region support remain in place.
+
+Replaced overlay control bars and guessed 56/88/100/120-point clearance with native `safeAreaBar` in:
+
+- Category, account, and folder create/edit forms.
+- Edit Profile and Categories settings.
+- Category selection/search.
+- Receipt review's top actions; loading content can also scroll in short spaces.
+
+Existing form state, sheet detents, draft-discard handlers, and the prior receipt-scanning edits were preserved. Subscription creation and icon selection already used native bottom bars. The custom compact Home dock remains as designed; Duo's native navigation path does not use it.
+
+### Evidence
+
+Artifacts are under `/tmp/spendy-adaptive-20261128`:
+
+- `layout-final.xcresult`: **five tests passed** — four adaptive layout policy tests and the receipt review/category-search UI regression. Receipt fields, search results, Close, and Add remain populated and reachable; report and keyboard screenshots were inspected.
+- `phone.xcresult`: the creation-form/keyboard regression, Settings → profile/currency/category/icon flow, and Monthly Receipt navigation passed. The receipt test in that earlier run used an ambiguous query; its final version passes in `layout-final.xcresult`.
+- The final app/test build uses iOS Simulator SDK 27.2. `git diff --check` passes. No project or Info.plist orientation changes were retained.
+
+VERDICT: PASS
+
+### Limits and separate failures
+
+- Only iOS 26.5 is currently installed as a simulator runtime; the previously documented Duo runtime is unavailable. Actual Duo displays, vertical bars, partial folds, and wide-window rendering were not certified in this run.
+- Existing transaction rotation checks fail because the simulator stays in portrait. A separate Home probe failed too. A temporary generic-orientation build override did not change the result. Safari also stayed at 402 × 874 after a landscape request (`CONTROL_APP_ROTATION: 2` in `final-checks.log`), establishing an environment-wide limitation. Temporary diagnostic test methods and the build override were removed; the existing strict rotation test was not weakened.
+- A temporary iPad simulator created for wider testing was removed after booting it reduced free disk space below 500 MB. The original phone simulator and user app data were not reset. No runtime was downloaded.
+- The broader unit run executed **138 tests, two skipped**. Two receipt-parser tests failed with three assertions: unavailable Intelligence prompt template (nil versus 80), and PhonePe light/dark OCR amount extraction (0 versus 1250.5). These concern the pre-existing receipt implementation, which this layout task does not modify. The full suite is not green.
+
+VERDICT: FAIL -- full Duo/landscape certification remains blocked; separate receipt-parser failures remain.

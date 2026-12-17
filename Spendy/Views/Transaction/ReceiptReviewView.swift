@@ -9,6 +9,7 @@ import SwiftUI
 
 struct ReceiptReviewView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var images: [UIImage]
@@ -22,6 +23,7 @@ struct ReceiptReviewView: View {
     var categoryCreation: ((TransactionType, @escaping (Category) -> Void) -> AnyView)? = nil
     var initialAccountId: String?
     var initialCategoryId: String?
+    var previousCategory: ((ReceiptScanResult) -> String?)? = nil
     var onEditResult: ((ReceiptScanResult) -> Void)? = nil
     var onAddResult: (ReceiptScanResult) throws -> Void
 
@@ -60,9 +62,14 @@ struct ReceiptReviewView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
+        Group {
             if isScanning {
-                loadingView
+                GeometryReader { geometry in
+                    ScrollView {
+                        loadingView.frame(minHeight: geometry.size.height)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
             } else if let result = scanResult {
                 reportView(result)
                     .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -71,6 +78,8 @@ struct ReceiptReviewView: View {
                     .scrollEdgeEffectStyle(.soft, for: .bottom)
             }
 
+        }
+        .safeAreaBar(edge: .top, spacing: 0) {
             topActionBar
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
@@ -155,7 +164,7 @@ struct ReceiptReviewView: View {
     private var topActionBar: some View {
         GlassEffectContainer(spacing: 10) {
             ZStack {
-                Text("Review receipt")
+                Text(isScanning ? "Scan receipt" : "Review receipt")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(SpendyColors.textPrimary)
                     .lineLimit(1)
@@ -187,9 +196,13 @@ struct ReceiptReviewView: View {
 
     private var loadingView: some View {
         VStack(spacing: 14) {
+            if let image = images.first {
+                scanPreview(image)
+                    .accessibilityHidden(true)
+            }
             ProgressView()
-                .controlSize(.large)
                 .tint(SpendyColors.textPrimary)
+                .accessibilityHidden(true)
             if isUsingAppleIntelligence {
                 intelligenceLabel("Using Apple Intelligence", animated: true)
                     .accessibilityIdentifier("receipt-intelligence-processing")
@@ -202,8 +215,36 @@ struct ReceiptReviewView: View {
                 .font(.subheadline)
                 .foregroundStyle(SpendyColors.textSecondary)
         }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    private func scanPreview(_ image: UIImage) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16)
+        return Image(uiImage: image)
+            .resizable()
+            .scaledToFit()
+            .overlay {
+                if !reduceMotion {
+                    GeometryReader { proxy in
+                        let bandHeight: CGFloat = 36
+                        LinearGradient(colors: [.clear, .white.opacity(0.5), .clear],
+                            startPoint: .top, endPoint: .bottom)
+                            .frame(height: bandHeight)
+                            .phaseAnimator([false, true]) { band, atBottom in
+                                band.offset(y: atBottom ? proxy.size.height : -bandHeight)
+                            } animation: { _ in
+                                .easeInOut(duration: 1.35)
+                            }
+                    }
+                }
+            }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(.primary.opacity(0.12)) }
+            .frame(maxWidth: 190, maxHeight: dynamicTypeSize.isAccessibilitySize ? 100 : 222)
     }
 
     private func intelligenceLabel(_ title: String, animated: Bool) -> some View {
@@ -213,7 +254,7 @@ struct ReceiptReviewView: View {
                 .accessibilityHidden(true)
             ShinyText(text: title, font: .subheadline.weight(.semibold),
                 color: SpendyColors.textPrimary.opacity(0.85), shineColor: SpendyColors.textPrimary,
-                speed: 1.8, delay: 7, disabled: !animated || contrast == .increased,
+                speed: 1.8, delay: 7, disabled: !animated || reduceMotion || contrast == .increased,
                 alignment: .center)
         }
         .accessibilityElement(children: .ignore)
@@ -223,8 +264,6 @@ struct ReceiptReviewView: View {
     private func reportView(_ result: ReceiptScanResult) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 16) {
-                Spacer().frame(height: 56)
-
                 heroSection(result)
                     .padding(.top, 4)
                     .padding(.bottom, 6)
@@ -474,7 +513,7 @@ struct ReceiptReviewView: View {
 
     private func processImages() async {
         guard scanResult == nil else { return }
-        let result: ReceiptScanResult
+        var result: ReceiptScanResult
         if let sharedText {
             result = await ReceiptScannerEngine.shared.scanText(sharedText, categories: categories,
                 accounts: accounts, defaultCurrencySymbol: currencySymbol)
@@ -489,8 +528,13 @@ struct ReceiptReviewView: View {
             )
         }
         guard !Task.isCancelled else { return }
-        scanResult = result
-        isScanning = false
+        if let previous = previousCategory?(result) {
+            result.suggestedCategoryId = previous
+        }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
+            scanResult = result
+            isScanning = false
+        }
         showCurrencyNotice = result.detectedCurrencySymbol.map { $0 != currencySymbol } ?? false
     }
 }

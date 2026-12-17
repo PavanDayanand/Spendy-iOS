@@ -30,7 +30,7 @@ struct CategoriesSettingsView: View {
     private let incomeFolderOrder = ["Salary & Career", "Investments & Other", "Uncategorized"]
     
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             SpendyColors.settingsBackground
                 .ignoresSafeArea()
             
@@ -51,12 +51,15 @@ struct CategoriesSettingsView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 6)
-                .padding(.bottom, 120) // Clearance for bottom floating bar
+                .padding(.bottom, 12)
             }
             
-            // Bottom Floating Bar: Search Capsule + Plus Button
-            bottomFloatingBar
         }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            bottomFloatingBar
+                .padding(.top, 8)
+        }
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .navigationTitle("Categories")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

@@ -252,6 +252,18 @@ final class ReceiptAmountParserTests: XCTestCase {
         XCTAssertNil(ReceiptFieldParser.date(in: [.init(text: "31/02/26")], dayFirst: true))
     }
 
+    func testReceiptDatePrefersPurchaseDateAndHandlesOCRSpacing() {
+        let lines = ["03/10/2026", "Due date: 22/10/2026   Bill Date: 12 / 10 / 2026"]
+        let date = ReceiptFieldParser.date(in: lines.map { .init(text: $0) }, dayFirst: true)
+        XCTAssertEqual(date.map { Calendar.current.component(.day, from: $0) }, 12)
+        XCTAssertNil(ReceiptFieldParser.date(in: [.init(text: "Expiry date: 12/10/2026")], dayFirst: true))
+    }
+
+    func testReceiptMerchantCanBeThreeLetters() {
+        let lines = ["KFC", "Phone: 555-0123", "Item", "Total 12.00"]
+        XCTAssertEqual(ReceiptFieldParser.merchant(in: lines.map { .init(text: $0) }, payment: false), "Kfc")
+    }
+
     func testSplitReceiptRowsExcludeQuantityAndUseGross() {
         let lines: [ReceiptAmountParser.Line] = [
             .init(text: "Total Qty 4.00", bounds: CGRect(x: 0.27, y: 0.50, width: 0.12, height: 0.016)),

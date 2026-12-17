@@ -77,7 +77,7 @@ struct AddAccountSheet: View {
     }
     
     var body: some View {
-        ZStack(alignment: .bottom) {
+        Group {
             SpendyPinnedHeaderLayout {
 
                 SpendyCreateSheetHeader(
@@ -178,11 +178,13 @@ struct AddAccountSheet: View {
                         
                     }
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 100)
+                    .padding(.bottom, 12)
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
             
+        }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 SpendyCreatePrimaryButton(
                     title: isEditing ? "Save" : "Create",
@@ -195,6 +197,7 @@ struct AddAccountSheet: View {
                 .padding(.top, 12)
             }
         }
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         // Short forms start compact; larger text can use the full sheet.
         .modifier(SpendySheetAppearance())
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(480), .large])

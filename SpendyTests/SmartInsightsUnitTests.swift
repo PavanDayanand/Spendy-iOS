@@ -205,8 +205,8 @@ enum SmartInsightsUnitTests {
             currencySymbol: "₹"
         )
         
-        XCTAssertTrue(compound.headline == "You're spending faster than this budget cycle.")
-        XCTAssertTrue(compound.supportingText == "Shopping is doing most of the extra spend this month.")
+        XCTAssertTrue(compound.headline == "Your budget is being used ahead of pace.")
+        XCTAssertTrue(compound.supportingText == "80% used, with 12 days left. Shopping is up ₹2,800 versus the comparable part of last month.")
         XCTAssertTrue(compound.actionTitle == "View Shopping →")
     }
     
@@ -302,8 +302,8 @@ enum SmartInsightsUnitTests {
             evidence: evidence
         )
         let payload = InsightMessageBuilder.buildMessage(for: candidate, currencySymbol: "₹")
-        XCTAssertTrue(payload.headline == "December is usually your most expensive month.")
-        XCTAssertTrue(payload.supportingText == "Spending then runs about 1.8x the rest of the year.")
+        XCTAssertTrue(payload.headline == "December had your highest recorded spending.")
+        XCTAssertTrue(payload.supportingText == "About 1.8x your monthly average in the available history.")
         XCTAssertTrue(payload.actionTitle == nil, "Seasonality has no destination, so actionTitle must be nil")
     }
     

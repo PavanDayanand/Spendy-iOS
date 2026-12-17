@@ -79,10 +79,8 @@ final class SpendyUITests: XCTestCase {
         XCTAssertTrue(renewal.exists)
         XCTAssertTrue(renewal.label.contains("••••"))
         XCTAssertFalse(renewal.label.contains("99"))
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Hidden amounts insight sheet"
-        shot.lifetime = .keepAlways
-        add(shot)
+        let preview = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "spending-insight-preview-")).firstMatch
+        XCTAssertFalse(preview.exists)
     }
 
     @MainActor func testDisabledInsightsClearlyOpenAnalytics() {
@@ -490,22 +488,35 @@ final class SpendyUITests: XCTestCase {
         add(notificationShot)
     }
 
-    @MainActor func testInsightPagerShowsSecondObservationAndReturns() {
-        let app = launch("insights")
-        app.buttons["Analytics and statistics"].tap()
-        let next = app.buttons.matching(identifier: "next-insight").allElementsBoundByIndex.first { $0.isHittable }
-        guard let next else { XCTFail("Expected several insight pages"); return }
-        let count = Int((next.value as? String ?? "").split(separator: " ").last ?? "0") ?? 0
-        XCTAssertTrue((2...5).contains(count))
-        XCTAssertEqual(next.value as? String, "Insight 1 of \(count)")
-        next.tap()
-        XCTAssertEqual(next.value as? String, "Insight 2 of \(count)")
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "Second insight"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
-        for _ in 1..<count { next.tap() }
-        XCTAssertEqual(next.value as? String, "Insight 1 of \(count)")
+    @MainActor func testAnalyticsInsightExplanationsOpenAndReturn() { verifyInsightExplanations(largeText: false) }
+    @MainActor func testAnalyticsInsightExplanationsAtLargeText() { verifyInsightExplanations(largeText: true) }
+
+    @MainActor private func verifyInsightExplanations(largeText: Bool) {
+        continueAfterFailure = false
+        let app = launch("insights", largeText: largeText, light: !largeText)
+        let analytics = app.buttons["Analytics and statistics"]
+        XCTAssertTrue(analytics.waitForExistence(timeout: 15))
+        analytics.tap()
+        let entry = app.buttons["open-spendy-insights"].firstMatch
+        for _ in 0..<12 {
+            if entry.isHittable { break }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.85))
+                .press(forDuration: 0.01,
+                       thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.3)))
+        }
+        XCTAssertTrue(entry.isHittable)
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Spendy insights"].waitForExistence(timeout: 5))
+        let previews = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "spending-insight-preview-"))
+        XCTAssertFalse(previews.firstMatch.exists)
+        let explanation = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "recorded against")).firstMatch
+        for _ in 0..<6 {
+            if explanation.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(explanation.isHittable, "The budget explanation must be readable in the current Insights list.")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.navigationBars["Analytics"].waitForExistence(timeout: 5))
     }
 
     @MainActor func testInsightsAutomaticallyAdvanceEveryThreeSeconds() {
