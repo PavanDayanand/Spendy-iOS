@@ -380,25 +380,6 @@ final class ReceiptScannerEngine {
         return nil
     }
     
-    private func extractNumbersWithDecimals(from text: String) -> [Double] {
-        var results: [Double] = []
-        // Match numbers like 12.99, $1,250.50, 45.00, 1500
-        let pattern = #"(?<![\d/:-])(?:[\$€£₹¥]\s*)?((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?)(?![\d/:-])"#
-        if let regex = try? NSRegularExpression(pattern: pattern, options: []) {
-            let nsStr = text as NSString
-            let matches = regex.matches(in: text, options: [], range: NSRange(location: 0, length: nsStr.length))
-            for match in matches {
-                if match.numberOfRanges > 1 {
-                    let numStr = nsStr.substring(with: match.range(at: 1)).replacingOccurrences(of: ",", with: "")
-                    if let val = Double(numStr) {
-                        results.append(val)
-                    }
-                }
-            }
-        }
-        return results
-    }
-    
     private func extractDate(from lines: [RecognizedLine], dayFirst: Bool) -> Date? {
         ReceiptFieldParser.date(in: lines.map {
             ReceiptAmountParser.Line(text: $0.text, bounds: $0.boundingBox, confidence: $0.confidence)

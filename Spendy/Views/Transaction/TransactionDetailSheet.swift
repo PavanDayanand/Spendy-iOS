@@ -17,11 +17,7 @@ struct TransactionDetailSheet: View {
     let onEdit: (Transaction) -> Void
     
     @State private var showDeleteConfirm: Bool = false
-    @State private var toastMessage: String? = nil
-    @State private var showToast: Bool = false
-    @State private var toastIcon: String = "checkmark.circle.fill"
-    @State private var toastColor: Color = SpendyColors.incomeGreen
-    @Namespace private var sheetNamespace
+    @State private var showCategoryPicker: Bool = false
     
     init(transaction: Transaction, onEdit: @escaping (Transaction) -> Void) {
         self.initialTransaction = transaction
@@ -47,10 +43,6 @@ struct TransactionDetailSheet: View {
     
     private var subscription: Subscription? {
         store.subscriptions.first(where: { $0.id.uuidString.lowercased() == transaction.subscriptionId?.lowercased() })
-    }
-    
-    private var themeColor: Color {
-        SpendyColors.textPrimary
     }
     
     private var typeBadgeTitle: String {
@@ -88,6 +80,10 @@ struct TransactionDetailSheet: View {
         return toAccount?.type.defaultSymbol ?? "building.columns.fill"
     }
     
+    private var isUncategorized: Bool {
+        store.isUncategorized(transaction)
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
 
@@ -99,6 +95,10 @@ struct TransactionDetailSheet: View {
                     heroSection
                         .padding(.top, 4)
                         .padding(.bottom, 6)
+
+                    if isUncategorized {
+                        needsCategoryCard
+                    }
                     
                     detailsCard
                 }
@@ -109,13 +109,6 @@ struct TransactionDetailSheet: View {
             topActionBar
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
-            
-            if showToast, let toast = toastMessage {
-                feedbackToastView(message: toast, icon: toastIcon, color: toastColor)
-                    .padding(.top, 64)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .zIndex(200)
-            }
         }
         .alert("Delete Transaction?", isPresented: $showDeleteConfirm) {
             Button("Delete", role: .destructive) {
@@ -127,8 +120,21 @@ struct TransactionDetailSheet: View {
         } message: {
             Text("Are you sure you want to delete this transaction? This cannot be undone.")
         }
+        .sheet(isPresented: $showCategoryPicker) {
+            CategoryPickerDrawer(
+                selectedCategoryId: Binding(
+                    get: { transaction.categoryId },
+                    set: { newCategoryId in
+                        guard let chosen = store.categories.first(where: { $0.id == newCategoryId }) else { return }
+                        store.categorizeTransaction(transaction, to: chosen)
+                    }
+                ),
+                currentType: transaction.type,
+                categories: store.categories
+            )
+        }
         .modifier(SpendySheetAppearance())
-        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(500), .large])
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(isUncategorized ? 590 : 500), .large])
         .presentationDragIndicator(.visible)
         .onChange(of: store.transactions) { _, newTransactions in
             if !newTransactions.contains(where: { $0.id == initialTransaction.id }) {
@@ -192,6 +198,49 @@ struct TransactionDetailSheet: View {
         }
     }
     
+    private var needsCategoryCard: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 10) {
+                Text("Category")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(SpendyColors.textSecondary)
+
+                Spacer(minLength: 12)
+
+                entityValue(
+                    symbol: category?.sfSymbol ?? "questionmark",
+                    color: SpendyColors.textPrimary,
+                    name: category?.label ?? "Uncategorized",
+                    isCircle: true
+                )
+            }
+
+            Button {
+                HapticsManager.shared.trigger(.selection)
+                showCategoryPicker = true
+            } label: {
+                Label("Select category", systemImage: "tag")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(SpendyColors.appBackground)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(SpendyColors.textPrimary, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Select category for this transaction")
+            .accessibilityIdentifier("detail-select-category")
+        }
+        .padding(16)
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(SpendyColors.cardBackground)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(SpendyColors.separator, lineWidth: 0.8)
+                }
+        }
+    }
+
     private var detailsCard: some View {
         VStack(spacing: 0) {
             detailRow(label: "Date") {
@@ -201,16 +250,30 @@ struct TransactionDetailSheet: View {
                     .multilineTextAlignment(.trailing)
             }
             
-            if transaction.type != .transfer {
+            if transaction.type != .transfer && !isUncategorized {
                 cardDivider
-                detailRow(label: "Category") {
-                    entityValue(
-                        symbol: category?.sfSymbol ?? "tag.fill",
-                        color: SpendyColors.textPrimary,
-                        name: category?.label ?? "General",
-                        isCircle: true
-                    )
+                Button {
+                    HapticsManager.shared.trigger(.selection)
+                    showCategoryPicker = true
+                } label: {
+                    detailRow(label: "Category") {
+                        HStack(spacing: 6) {
+                            entityValue(
+                                symbol: category?.sfSymbol ?? "tag.fill",
+                                color: SpendyColors.textPrimary,
+                                name: category?.label ?? "General",
+                                isCircle: true
+                            )
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(SpendyColors.textTertiary)
+                        }
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Change category")
+                .accessibilityValue(category?.label ?? "General")
             }
             
             cardDivider
@@ -313,39 +376,5 @@ struct TransactionDetailSheet: View {
     private func handleEdit() {
         HapticsManager.shared.trigger(.selection)
         onEdit(transaction)
-    }
-    
-    private func showFeedback(message: String, icon: String, color: Color) {
-        toastMessage = message
-        toastIcon = icon
-        toastColor = color
-        withAnimation(.easeInOut(duration: 0.25)) {
-            showToast = true
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-            withAnimation(.easeInOut(duration: 0.25)) {
-                showToast = false
-            }
-        }
-    }
-    
-    private func feedbackToastView(message: String, icon: String, color: Color) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(color)
-            
-            Text(message)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(SpendyColors.textPrimary)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(SpendyColors.cardBackgroundSecondary, in: Capsule())
-        .overlay(
-            Capsule()
-                .stroke(SpendyColors.separator, lineWidth: 0.8)
-        )
-        .shadow(color: Color.black.opacity(0.25), radius: 12, y: 6)
     }
 }

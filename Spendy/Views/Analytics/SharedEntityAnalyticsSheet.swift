@@ -247,19 +247,6 @@ struct SharedEntityAnalyticsSheet: View {
         return uniqueDays.count
     }
     
-    private var highestSingleDay: (date: Date, amount: Double)? {
-        let calendar = Calendar.current
-        let groups = Dictionary(grouping: filteredTransactions) { calendar.startOfDay(for: $0.date) }
-        var maxDay: (date: Date, amount: Double)? = nil
-        for (day, txs) in groups {
-            let total = txs.reduce(0) { $0 + $1.amount }
-            if maxDay == nil || total > (maxDay?.amount ?? 0) {
-                maxDay = (date: day, amount: total)
-            }
-        }
-        return maxDay
-    }
-    
     private var topWeekday: (name: String, dayIndex: Int) {
         let calendar = Calendar.current
         var weekdayTotals: [Int: Double] = [:]
@@ -591,21 +578,6 @@ struct SharedEntityAnalyticsSheet: View {
             }
             .foregroundStyle(isGood ? SpendyColors.incomeGreen : SpendyColors.expenseRed)
         }
-    }
-    
-    private func insightSentence(_ moment: InsightMoment) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ShinyHeadlineText(
-                headline: moment.headline,
-                emphasis: moment.emphasis,
-                font: .system(size: 15, weight: .semibold)
-            )
-            if let supporting = moment.supportingText, !supporting.isEmpty {
-                InsightSupportingText(text: supporting, emphasis: moment.emphasis)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
     
     // MARK: - Home-style discrete bar chart

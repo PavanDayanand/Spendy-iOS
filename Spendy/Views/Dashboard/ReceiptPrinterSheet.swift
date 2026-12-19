@@ -16,10 +16,6 @@ struct ReceiptPrinterSheet: View {
             categories: store.categories, currencySymbol: store.currencySymbol)
     }
 
-    private var isCurrentMonth: Bool {
-        Calendar.current.isDate(selectedMonth, equalTo: .now, toGranularity: .month)
-    }
-
     var body: some View {
         let report = snapshot
         Group {
@@ -99,12 +95,6 @@ struct ReceiptPrinterSheet: View {
         }
         .frame(maxWidth: 240)
         .frame(maxWidth: .infinity)
-    }
-
-    private func changeMonth(by offset: Int) {
-        guard let month = Calendar.current.date(byAdding: .month, value: offset, to: selectedMonth) else { return }
-        selectedMonth = month
-        HapticsManager.shared.trigger(.selection)
     }
 
     @MainActor private func renderShareImage(_ report: MonthlyReceiptSnapshot) {

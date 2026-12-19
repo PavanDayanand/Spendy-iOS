@@ -13,13 +13,15 @@ extension ExpenseStore {
                     accepted.append(entry)
                     continue
                 }
+                let categoryIsValid = entry.categoryId.isEmpty
+                    || categories.contains(where: { $0.id == entry.categoryId && $0.type == entry.type })
                 guard entry.amount.isFinite, entry.amount > 0, entry.type != .transfer,
                       !entry.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                       entry.date.timeIntervalSince1970.isFinite,
                       entry.sourceKey.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil,
                       entry.currencySymbol == currencySymbol, entry.currencyCode == currencyCode,
                       accounts.contains(where: { $0.id == entry.accountId }),
-                      categories.contains(where: { $0.id == entry.categoryId && $0.type == entry.type }) else {
+                      categoryIsValid else {
                     needsAttention = true
                     continue
                 }

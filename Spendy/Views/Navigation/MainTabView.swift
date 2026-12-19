@@ -291,14 +291,23 @@ struct MainTabView: View {
     }
 
     private func addReceiptTransaction(_ result: ReceiptScanResult) {
-        let title = result.merchantName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard result.totalAmount > 0, !title.isEmpty, result.hasDetectedDate,
+        guard result.totalAmount > 0, result.hasDetectedDate,
               result.paymentStatus != .pending, result.paymentStatus != .failed,
               result.currencySymbol == store.currencySymbol,
-              let categoryID = result.suggestedCategoryId,
               let accountID = result.suggestedAccountId,
-              store.categories.contains(where: { $0.id == categoryID && $0.type == result.transactionType }),
               store.accounts.contains(where: { $0.id == accountID }) else { return }
+        let categoryID: String
+        if let suggested = result.suggestedCategoryId?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !suggested.isEmpty {
+            guard store.categories.contains(where: { $0.id == suggested && $0.type == result.transactionType }) else { return }
+            categoryID = suggested
+        } else {
+            categoryID = ""
+        }
+        let rawTitle = result.merchantName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = rawTitle.isEmpty
+            ? (categoryID.isEmpty ? "Receipt" : store.category(for: categoryID).label)
+            : rawTitle
         HapticsManager.shared.trigger(.success)
         store.addTransaction(Transaction(title: title, amount: result.totalAmount,
             type: result.transactionType, categoryId: categoryID, accountId: accountID, date: result.date))

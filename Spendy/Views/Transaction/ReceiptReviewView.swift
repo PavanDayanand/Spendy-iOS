@@ -56,7 +56,7 @@ struct ReceiptReviewView: View {
 
     private var canAdd: Bool {
         guard let result = scanResult else { return false }
-        return !isFinishing && result.totalAmount.isFinite && result.totalAmount > 0 && !merchant.isEmpty && category != nil && account != nil
+        return !isFinishing && result.totalAmount.isFinite && result.totalAmount > 0 && account != nil
             && result.currencySymbol == currencySymbol && result.hasDetectedDate
             && result.paymentStatus != .pending && result.paymentStatus != .failed
     }
@@ -357,8 +357,8 @@ struct ReceiptReviewView: View {
 
     private func detailsCard(_ result: ReceiptScanResult) -> some View {
         VStack(spacing: 0) {
-            editableDetailRow(.note, label: "Note", valueDescription: merchant.isEmpty ? "Add note" : merchant) {
-                Text(merchant.isEmpty ? "Add note" : merchant)
+            editableDetailRow(.note, label: "Note", valueDescription: merchant.isEmpty ? "Optional" : merchant) {
+                Text(merchant.isEmpty ? "Optional" : merchant)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(merchant.isEmpty ? SpendyColors.textSecondary : SpendyColors.textPrimary)
                     .multilineTextAlignment(.trailing)
@@ -372,11 +372,11 @@ struct ReceiptReviewView: View {
                     .multilineTextAlignment(.trailing)
             }
             cardDivider
-            editableDetailRow(.category, label: "Category", valueDescription: category?.label ?? "Choose category") {
+            editableDetailRow(.category, label: "Category", valueDescription: category?.label ?? "Uncategorized") {
                 entityValue(
-                    symbol: category?.sfSymbol ?? "tag.fill",
+                    symbol: category?.sfSymbol ?? "questionmark",
                     color: SpendyColors.textPrimary,
-                    name: category?.label ?? "Choose category",
+                    name: category?.label ?? "Uncategorized",
                     isCircle: true
                 )
             }
@@ -479,7 +479,10 @@ struct ReceiptReviewView: View {
         if result.currencySymbol != currencySymbol { return "Receipt shows \(result.currencySymbol). Tap Edit to check the amount in \(currencySymbol)." }
         if result.totalAmount == 0 { return "The amount needs checking. Tap Edit to enter it." }
         if !result.hasDetectedDate { return "The date wasn’t clear. Tap Date to choose it before adding." }
-        if merchant.isEmpty || category == nil || account == nil { return "Check the note, category, and account below before adding." }
+        if account == nil { return "Choose an account below before adding." }
+        if merchant.isEmpty && category == nil { return "Note and category are optional — save now and categorize later." }
+        if category == nil { return "No category selected. It will be saved as Uncategorized." }
+        if merchant.isEmpty { return "Note is optional. You can add it now." }
         return nil
     }
 

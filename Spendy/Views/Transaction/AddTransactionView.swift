@@ -71,10 +71,6 @@ struct AddTransactionView: View {
     @State private var receiptImportError: String?
     @State private var dismissAfterReceiptAdd = false
     
-    private var isEditing: Bool {
-        transactionToEdit != nil
-    }
-    
     private var currentAmountValue: Double {
         Double(amountString) ?? 0.0
     }
@@ -110,11 +106,6 @@ struct AddTransactionView: View {
     }
     
     // Date formatted string
-    private var sheetAccent: Color {
-        if type == .income { return SpendyColors.incomeGreen }
-        return selectedCategory?.color ?? SpendyColors.primaryBlue
-    }
-    
     private var trimmedNote: String {
         note.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -906,18 +897,23 @@ struct AddTransactionView: View {
     }
 
     private func addScannedTransaction(_ result: ReceiptScanResult) {
-        let merchant = result.merchantName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let categoryId = result.suggestedCategoryId ?? selectedCategoryId
         let accountId = result.suggestedAccountId ?? fromAccountId
-        guard result.totalAmount > 0, !merchant.isEmpty, result.hasDetectedDate,
+        guard result.totalAmount > 0, result.hasDetectedDate,
               result.paymentStatus != .pending, result.paymentStatus != .failed,
               result.currencySymbol == store.currencySymbol,
-              store.categories.contains(where: { $0.id == categoryId && $0.type == result.transactionType }),
               store.accounts.contains(where: { $0.id == accountId }) else { return }
+        let categoryId = result.suggestedCategoryId?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !categoryId.isEmpty {
+            guard store.categories.contains(where: { $0.id == categoryId && $0.type == result.transactionType }) else { return }
+        }
+        let rawMerchant = result.merchantName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = rawMerchant.isEmpty
+            ? (categoryId.isEmpty ? "Receipt" : store.category(for: categoryId).label)
+            : rawMerchant
 
         HapticsManager.shared.trigger(.success)
         store.addTransaction(Transaction(
-            title: merchant,
+            title: title,
             amount: result.totalAmount,
             type: result.transactionType,
             categoryId: categoryId,

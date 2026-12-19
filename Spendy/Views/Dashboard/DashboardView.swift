@@ -370,6 +370,7 @@ struct DashboardView: View {
     @State private var drawerFilterCategoryId: String? = nil
     @State private var drawerFilterAccountId: String? = nil
     @State private var drawerFilterType: TransactionType? = nil
+    @State private var isUncategorizedExpanded: Bool = false
     
     private var hasActiveFilters: Bool {
         drawerFilterCategoryId != nil || drawerFilterAccountId != nil || drawerFilterType != nil
@@ -423,13 +424,19 @@ struct DashboardView: View {
         return txs.sorted(by: { $0.date > $1.date })
     }
     
+    private var uncategorizedDisplayedTransactions: [Transaction] {
+        guard drawerFilterCategoryId == nil else { return [] }
+        return displayedTransactions.filter { store.isUncategorized($0) }
+    }
+
     // MARK: - Date Grouped Tuples: (DateTitle, GroupNetTotal, [Transaction])
     private var drawerGroupedTransactions: [(String, Double, [Transaction])] {
         let calendar = Calendar.current
         var groups: [String: [Transaction]] = [:]
         var order: [String] = []
-        
-        for tx in displayedTransactions {
+        let uncategorizedIDs = Set(uncategorizedDisplayedTransactions.map(\.id))
+
+        for tx in displayedTransactions where !uncategorizedIDs.contains(tx.id) {
             let key: String
             if calendar.isDateInToday(tx.date) {
                 key = "Today"
@@ -877,7 +884,11 @@ struct DashboardView: View {
     private func recentTransactionsDrawer(totalHeight: CGFloat, topInset: CGFloat, bottomInset: CGFloat, isInline: Bool = false) -> some View {
         let activityExpanded = isInline || isSheetExpanded
         let transactions = displayedTransactions
-        let recentIDs = Set(transactions.prefix(3).map(\.id))
+        let uncategorized = uncategorizedDisplayedTransactions
+        let uncategorizedIDs = Set(uncategorized.map(\.id))
+        let regularTransactions = transactions.filter { !uncategorizedIDs.contains($0.id) }
+        let restingLimit = uncategorized.isEmpty ? 3 : 2
+        let recentIDs = Set(regularTransactions.prefix(restingLimit).map(\.id))
         let groups = drawerGroupedTransactions.compactMap { title, net, transactions -> (String, Double, [Transaction])? in
             let visible = activityExpanded ? transactions : transactions.filter { recentIDs.contains($0.id) }
             return visible.isEmpty ? nil : (title, net, visible)
@@ -959,6 +970,25 @@ struct DashboardView: View {
                             .padding(.top, 18)
                     } else {
                         LazyVStack(spacing: 0) {
+                            if !uncategorized.isEmpty {
+                                UncategorizedStackSection(
+                                    transactions: uncategorized,
+                                    amountsHidden: hideBalance,
+                                    isExpanded: $isUncategorizedExpanded,
+                                    onExpandContainer: (!isInline && !isSheetExpanded) ? {
+                                        withAnimation(reduceMotion ? nil : AppMotion.fluidSpring) {
+                                            setExpandedState(true)
+                                        }
+                                    } : nil,
+                                    onInspect: { tx in
+                                        inspectingTransaction = tx
+                                    }
+                                )
+                                .padding(.horizontal, 4)
+                                .padding(.top, 2)
+                                .padding(.bottom, activityExpanded ? 8 : 4)
+                            }
+
                             ForEach(groups, id: \.0) { groupTitle, groupNet, txs in
                                 VStack(alignment: .leading, spacing: 4 * expansion) {
                                     HStack(alignment: .firstTextBaseline) {
@@ -1084,8 +1114,12 @@ struct DashboardView: View {
     
     private func toggleActivityDrawer() {
         HapticsManager.shared.trigger(.selection)
+        let willExpand = !isSheetExpanded
         withAnimation(reduceMotion ? nil : AppMotion.fluidSpring) {
-            setExpandedState(!isSheetExpanded)
+            if !willExpand {
+                isUncategorizedExpanded = false
+            }
+            setExpandedState(willExpand)
         }
     }
 
@@ -1124,15 +1158,5 @@ struct DashboardView: View {
                 showAddTransaction = true
             }
         }
-    }
-}
-
-// MARK: - Profile Pill Press Style
-private struct ProfilePillPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
-            .opacity(configuration.isPressed ? 0.85 : 1.0)
-            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }

@@ -27,80 +27,104 @@ struct SubscriptionsView: View {
     @State private var showTrackedSubscriptions = true
     @State private var showCancelledSubs = false
     @State private var subscriptionToDelete: Subscription?
+    @State private var cachedInsights: [InsightMoment] = []
     @Namespace private var subscriptionTransitions
-    @State private var subscriptionTransitionID: String? = nil
-    @Namespace private var subsNamespace
 
-    // MARK: - Computed Properties
+    // MARK: - Cached / Lightweight Snapshot Helpers
 
-    private var activeAndTrialSubs: [Subscription] {
-        store.subscriptions.filter { !$0.isCancelled }
+    private struct SubscriptionsSnapshot {
+        let activeAndTrial: [Subscription]
+        let cancelled: [Subscription]
+        let displayed: [Subscription]
+        let activeCount: Int
+        let overdueCount: Int
+        let totalMonthly: Double
+        let totalAnnual: Double
+        let chargesThisMonth: Double
+        let nextUpcoming: Subscription?
+        let summaryBadges: [BadgeItem]
+        let todayStart: Date
     }
 
-    private var cancelledSubs: [Subscription] {
-        store.subscriptions.filter { $0.isCancelled }
+    private var insightCacheKey: String {
+        let subsSignature = store.subscriptions
+            .map { "\($0.id.uuidString):\($0.amount):\($0.status):\($0.isPaused):\($0.nextBillingDate.timeIntervalSince1970)" }
+            .joined(separator: "|")
+        return "\(store.insightsEnabled)|\(store.currencySymbol)|\(store.budget.amount)|\(store.transactions.count)|\(subsSignature)"
     }
 
-    private var activeCount: Int {
-        activeAndTrialSubs.filter { !$0.isTrial && !$0.isPaused }.count
-    }
+    private func makeSnapshot() -> SubscriptionsSnapshot {
+        let calendar = Calendar.current
+        let now = Date()
+        let todayStart = calendar.startOfDay(for: now)
 
-    private var totalMonthly: Double {
-        activeAndTrialSubs.filter { !$0.isPaused && !$0.isTrial }.reduce(0.0) { sum, sub in
-            switch sub.cycle {
-            case .monthly: return sum + sub.amount
-            case .yearly:  return sum + (sub.amount / 12.0)
-            case .weekly:  return sum + (sub.amount * 4.33)
+        var activeAndTrial: [Subscription] = []
+        var cancelled: [Subscription] = []
+        activeAndTrial.reserveCapacity(store.subscriptions.count)
+
+        var activeCount = 0
+        var overdueCount = 0
+        var totalMonthly = 0.0
+        var chargesThisMonth = 0.0
+
+        for sub in store.subscriptions {
+            if sub.isCancelled {
+                cancelled.append(sub)
+                continue
+            }
+            activeAndTrial.append(sub)
+
+            let isOverdue = sub.isOverdue
+            if isOverdue { overdueCount += 1 }
+            if !sub.isTrial && !sub.isPaused {
+                activeCount += 1
+                switch sub.cycle {
+                case .monthly: totalMonthly += sub.amount
+                case .yearly:  totalMonthly += sub.amount / 12.0
+                case .weekly:  totalMonthly += sub.amount * 4.33
+                }
+            }
+            if !sub.isPaused {
+                let due = sub.nextBillingDate
+                if isOverdue
+                    || (calendar.isDate(due, equalTo: now, toGranularity: .month)
+                        && calendar.isDate(due, equalTo: now, toGranularity: .year)) {
+                    chargesThisMonth += sub.amount
+                }
             }
         }
-    }
 
-    private var totalAnnual: Double { totalMonthly * 12.0 }
-
-    // Top 5 Subscription Badges for Bubble Cluster
-    private var summaryBadges: [BadgeItem] {
-        activeAndTrialSubs
-            .sorted(by: { $0.amount > $1.amount })
-            .prefix(3)
-            .map { sub in
-                BadgeItem(id: sub.id.uuidString, icon: sub.sfSymbol, color: sub.color, name: sub.name)
-            }
-    }
-
-    private var displayedSubscriptions: [Subscription] {
-        activeAndTrialSubs.sorted { a, b in
+        let displayed = activeAndTrial.sorted { a, b in
             if a.isOverdue != b.isOverdue { return a.isOverdue && !b.isOverdue }
             if a.isDueSoon != b.isDueSoon { return a.isDueSoon && !b.isDueSoon }
             return a.nextBillingDate < b.nextBillingDate
         }
-    }
-    
-    private var overdueCount: Int {
-        activeAndTrialSubs.filter(\.isOverdue).count
-    }
 
-    private var chargesThisMonth: Double {
-        let calendar = Calendar.current
-        let now = Date()
-        return activeAndTrialSubs.filter { !$0.isPaused }.reduce(0) { sum, sub in
-            if sub.isOverdue { return sum + sub.amount }
-            let due = sub.nextBillingDate
-            if calendar.isDate(due, equalTo: now, toGranularity: .month)
-                && calendar.isDate(due, equalTo: now, toGranularity: .year) {
-                return sum + sub.amount
-            }
-            return sum
-        }
-    }
-
-    private var nextUpcomingSubscription: Subscription? {
-        activeAndTrialSubs
+        let nextUpcoming = activeAndTrial
             .filter { !$0.isPaused && !$0.isOverdue }
-            .sorted { $0.nextBillingDate < $1.nextBillingDate }
-            .first
+            .min { $0.nextBillingDate < $1.nextBillingDate }
+
+        let summaryBadges = activeAndTrial
+            .sorted { $0.amount > $1.amount }
+            .prefix(3)
+            .map { BadgeItem(id: $0.id.uuidString, icon: $0.sfSymbol, color: $0.color, name: $0.name) }
+
+        return SubscriptionsSnapshot(
+            activeAndTrial: activeAndTrial,
+            cancelled: cancelled,
+            displayed: displayed,
+            activeCount: activeCount,
+            overdueCount: overdueCount,
+            totalMonthly: totalMonthly,
+            totalAnnual: totalMonthly * 12.0,
+            chargesThisMonth: chargesThisMonth,
+            nextUpcoming: nextUpcoming,
+            summaryBadges: summaryBadges,
+            todayStart: todayStart
+        )
     }
-    
-    private var subscriptionInsightMoments: [InsightMoment] {
+
+    private func computeInsights(nextUpcoming: Subscription?) -> [InsightMoment] {
         guard store.insightsEnabled else { return [] }
         let facts = InsightFactsExtractor.extractFacts(
             transactions: store.transactions,
@@ -113,7 +137,7 @@ struct SubscriptionsView: View {
             surface: .subscriptions,
             currencySymbol: store.currencySymbol
         )
-        let featuredRenewal = nextUpcomingSubscription.map { "sub_due_\($0.id.uuidString)" }
+        let featuredRenewal = nextUpcoming.map { "sub_due_\($0.id.uuidString)" }
         return Array(moments.filter { moment in
             !moment.isInsufficientData
                 && moment.candidateId.lowercased() != featuredRenewal?.lowercased()
@@ -132,21 +156,22 @@ struct SubscriptionsView: View {
     // MARK: - Body
 
     var body: some View {
-        ZStack {
+        let snapshot = makeSnapshot()
+        return ZStack {
             SpendyColors.appBackground.ignoresSafeArea()
 
             ZStack(alignment: .top) {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 20) {
-                        summaryCard
+                        summaryCard(snapshot: snapshot)
                             .padding(.horizontal, 20)
                             .padding(.top, isPushed ? 12 : 2)
 
-                        subscriptionsListSection
+                        subscriptionsListSection(snapshot: snapshot)
                             .padding(.horizontal, 20)
 
-                        if !cancelledSubs.isEmpty {
-                            pastAndCancelledSection
+                        if !snapshot.cancelled.isEmpty {
+                            pastAndCancelledSection(cancelledSubs: snapshot.cancelled)
                                 .padding(.horizontal, 20)
                         }
                     }
@@ -166,7 +191,18 @@ struct SubscriptionsView: View {
                     .accessibilityIdentifier("subscriptions-add")
             }
         }
+        .task(id: insightCacheKey) {
+            let next = store.subscriptions
+                .filter { !$0.isCancelled && !$0.isPaused && !$0.isOverdue }
+                .min { $0.nextBillingDate < $1.nextBillingDate }
+            // Let the tab transition render its first frame before running insight analysis.
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            cachedInsights = computeInsights(nextUpcoming: next)
+        }
         .task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
             NotificationManager.shared.refresh(from: store)
         }
         .sheet(isPresented: $showAddSubscription) {
@@ -196,7 +232,6 @@ struct SubscriptionsView: View {
     private func selectInitialSubscriptionIfNeeded() {
         if let targetId = initialSelectedSubscriptionId,
            let match = store.subscriptions.first(where: { $0.id.uuidString.lowercased() == targetId.lowercased() }) {
-            subscriptionTransitionID = nil
             selectedSubscriptionForDetail = match
         }
     }
@@ -209,7 +244,7 @@ struct SubscriptionsView: View {
 
     // MARK: - Summary card (amount + icons on one row, insight in the card)
 
-    private var summaryCard: some View {
+    private func summaryCard(snapshot: SubscriptionsSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Monthly commitment")
                 .font(.subheadline.weight(.medium))
@@ -217,25 +252,25 @@ struct SubscriptionsView: View {
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) {
-                    monthlyAmount.fixedSize()
+                    monthlyAmount(snapshot.totalMonthly).fixedSize()
                     Spacer(minLength: 0)
-                    if !summaryBadges.isEmpty {
-                        OverlappingBadgeCluster(items: summaryBadges, badgeSize: 32)
+                    if !snapshot.summaryBadges.isEmpty {
+                        OverlappingBadgeCluster(items: snapshot.summaryBadges, badgeSize: 32)
                             .accessibilityHidden(true)
                     }
                 }
-                monthlyAmount
+                monthlyAmount(snapshot.totalMonthly)
             }
-            heroSecondaryLine
+            heroSecondaryLine(snapshot: snapshot)
 
-            if let next = nextUpcomingSubscription {
+            if let next = snapshot.nextUpcoming {
                 Divider().padding(.vertical, 4)
-                nextBillRow(next)
+                nextBillRow(next, todayStart: snapshot.todayStart)
             }
 
-            if !cardInsights.isEmpty {
+            if !cachedInsights.isEmpty {
                 Divider().padding(.vertical, 4)
-                SpendyInsightSummary(moments: cardInsights, onSelect: handleInsightDestination)
+                SpendyInsightSummary(moments: cachedInsights, onSelect: handleInsightDestination)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -245,8 +280,8 @@ struct SubscriptionsView: View {
         .accessibilityLabel("Monthly subscription total")
     }
 
-    private var monthlyAmount: some View {
-        Text(totalMonthly.formattedCurrency(symbol: store.currencySymbol, decimals: 2))
+    private func monthlyAmount(_ value: Double) -> some View {
+        Text(value.formattedCurrency(symbol: store.currencySymbol, decimals: 2))
             .font(.largeTitle.weight(.bold).monospacedDigit())
             .foregroundStyle(SpendyColors.textPrimary)
             .lineLimit(1)
@@ -254,26 +289,22 @@ struct SubscriptionsView: View {
             .contentTransition(.numericText())
     }
 
-    private var cardInsights: [InsightMoment] {
-        subscriptionInsightMoments
-    }
-
-    private var heroSecondaryLine: some View {
+    private func heroSecondaryLine(snapshot: SubscriptionsSnapshot) -> some View {
         HStack(spacing: 6) {
-            Text("\(totalAnnual.formattedCurrency(symbol: store.currencySymbol, decimals: 0))/yr")
+            Text("\(snapshot.totalAnnual.formattedCurrency(symbol: store.currencySymbol, decimals: 0))/yr")
                 .font(AppTypography.footnoteMedium)
                 .foregroundStyle(SpendyColors.textSecondary)
 
-            if chargesThisMonth > 0 {
+            if snapshot.chargesThisMonth > 0 {
                 Text("·")
                     .foregroundStyle(SpendyColors.textTertiary)
-                Text("\(chargesThisMonth.formattedCurrency(symbol: store.currencySymbol, decimals: 0)) this month")
+                Text("\(snapshot.chargesThisMonth.formattedCurrency(symbol: store.currencySymbol, decimals: 0)) this month")
                     .font(AppTypography.footnoteMedium.weight(.semibold))
-                    .foregroundStyle(overdueCount > 0 ? SpendyColors.expenseRed : SpendyColors.textSecondary)
+                    .foregroundStyle(snapshot.overdueCount > 0 ? SpendyColors.expenseRed : SpendyColors.textSecondary)
             } else {
                 Text("·")
                     .foregroundStyle(SpendyColors.textTertiary)
-                Text("\(activeCount) active")
+                Text("\(snapshot.activeCount) active")
                     .font(AppTypography.footnoteMedium)
                     .foregroundStyle(SpendyColors.textSecondary)
             }
@@ -282,10 +313,10 @@ struct SubscriptionsView: View {
         .minimumScaleFactor(0.8)
     }
 
-    private func nextBillRow(_ sub: Subscription) -> some View {
-        Button {
+    private func nextBillRow(_ sub: Subscription, todayStart: Date) -> some View {
+        let dueText = relativeDueText(for: sub.nextBillingDate, isTrial: sub.isTrial, todayStart: todayStart)
+        return Button {
             HapticsManager.shared.trigger(.selection)
-            subscriptionTransitionID = AppTransitionIDs.nextBill(sub.id)
             selectedSubscriptionForDetail = sub
         } label: {
             HStack(spacing: 10) {
@@ -296,7 +327,7 @@ struct SubscriptionsView: View {
                     Text(sub.name)
                         .font(.headline)
                         .foregroundStyle(SpendyColors.textPrimary)
-                    Text(relativeDueText(for: sub.nextBillingDate, isTrial: sub.isTrial))
+                    Text(dueText)
                         .font(.footnote)
                         .foregroundStyle(SpendyColors.textSecondary)
                 }
@@ -317,13 +348,12 @@ struct SubscriptionsView: View {
         .buttonStyle(.plain)
         .spendyNavigationSource(AppTransitionIDs.nextBill(sub.id), in: subscriptionTransitions)
         .accessibilityLabel("Next up \(sub.name)")
-        .accessibilityValue("\(sub.amount.formattedCurrency(symbol: store.currencySymbol)), \(relativeDueText(for: sub.nextBillingDate, isTrial: sub.isTrial))")
+        .accessibilityValue("\(sub.amount.formattedCurrency(symbol: store.currencySymbol)), \(dueText)")
     }
 
     private func handleInsightDestination(_ destination: InsightDestination) {
         if case .subscriptionDetail(let id) = destination {
             if let match = store.subscriptions.first(where: { $0.id.uuidString.lowercased() == id.lowercased() }) {
-                subscriptionTransitionID = nil
                 selectedSubscriptionForDetail = match
             }
         }
@@ -331,26 +361,27 @@ struct SubscriptionsView: View {
 
     // MARK: - Subscriptions List Section
 
-    private var subscriptionsListSection: some View {
-        Group {
-            if displayedSubscriptions.isEmpty {
+    private func subscriptionsListSection(snapshot: SubscriptionsSnapshot) -> some View {
+        let firstID = snapshot.displayed.first?.id
+        return Group {
+            if snapshot.displayed.isEmpty {
                 emptyState
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     sectionDisclosure(
                         "Tracked subscriptions",
-                        count: displayedSubscriptions.count,
+                        count: snapshot.displayed.count,
                         isExpanded: $showTrackedSubscriptions
                     )
                     .accessibilityIdentifier("tracked-subscriptions-disclosure")
 
                     if showTrackedSubscriptions {
                         SpendyGroupedList(
-                            items: displayedSubscriptions,
+                            items: snapshot.displayed,
                             iconWidth: SubscriptionProgressRingBadge.Size.medium.outerDimension,
                             rowSpacing: 14
                         ) { sub in
-                            subscriptionRowCard(sub: sub)
+                            subscriptionRowCard(sub: sub, isFirst: sub.id == firstID, todayStart: snapshot.todayStart)
                         }
                     }
                 }
@@ -360,10 +391,9 @@ struct SubscriptionsView: View {
 
     // MARK: - Subscription Row Card
 
-    private func subscriptionRowCard(sub: Subscription) -> some View {
+    private func subscriptionRowCard(sub: Subscription, isFirst: Bool, todayStart: Date) -> some View {
         Button(action: {
             HapticsManager.shared.trigger(.selection)
-            subscriptionTransitionID = AppTransitionIDs.subscriptionRow(sub.id)
             selectedSubscriptionForDetail = sub
         }) {
             SpendyRowContent(spacing: 14) {
@@ -391,9 +421,9 @@ struct SubscriptionsView: View {
                             .font(.system(size: 10))
                             .foregroundStyle(SpendyColors.textTertiary)
 
-                        Text(relativeDueText(for: sub.nextBillingDate, isTrial: sub.isTrial))
+                        Text(relativeDueText(for: sub.nextBillingDate, isTrial: sub.isTrial, todayStart: todayStart))
                             .font(AppTypography.footnoteMedium.weight(.semibold))
-                            .foregroundStyle(dueColor(for: sub.nextBillingDate))
+                            .foregroundStyle(dueColor(for: sub.nextBillingDate, todayStart: todayStart))
                             .lineLimit(1)
 
                         statusBadge(for: sub)
@@ -417,11 +447,10 @@ struct SubscriptionsView: View {
         }
         .buttonStyle(.plain)
         .spendyNavigationSource(AppTransitionIDs.subscriptionRow(sub.id), in: subscriptionTransitions)
-        .popoverTip(tipsAllowed && store.hasCompletedOnboarding && sub.id == displayedSubscriptions.first?.id && selectedSubscriptionForDetail == nil && !showAddSubscription && subscriptionToEdit == nil ? SubscriptionActionsTip() : nil)
+        .popoverTip(tipsAllowed && store.hasCompletedOnboarding && isFirst && selectedSubscriptionForDetail == nil && !showAddSubscription && subscriptionToEdit == nil ? SubscriptionActionsTip() : nil)
         .contextMenu {
             Button {
                 HapticsManager.shared.trigger(.light)
-                subscriptionTransitionID = AppTransitionIDs.subscriptionRow(sub.id)
                 selectedSubscriptionForDetail = sub
             } label: {
                 Label("View Details", systemImage: "info.circle")
@@ -498,7 +527,7 @@ struct SubscriptionsView: View {
     // MARK: - Past & Cancelled Section
 
     @ViewBuilder
-    private var pastAndCancelledSection: some View {
+    private func pastAndCancelledSection(cancelledSubs: [Subscription]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             sectionDisclosure("Past & cancelled", count: cancelledSubs.count, isExpanded: $showCancelledSubs)
                 .accessibilityIdentifier("past-subscriptions-disclosure")
@@ -595,11 +624,10 @@ struct SubscriptionsView: View {
 
 // MARK: - Helper Functions
 
-fileprivate func relativeDueText(for date: Date, isTrial: Bool) -> String {
+fileprivate func relativeDueText(for date: Date, isTrial: Bool, todayStart: Date) -> String {
     let calendar = Calendar.current
-    let now = calendar.startOfDay(for: Date())
     let target = calendar.startOfDay(for: date)
-    let days = calendar.dateComponents([.day], from: now, to: target).day ?? 0
+    let days = calendar.dateComponents([.day], from: todayStart, to: target).day ?? 0
     let prefix = isTrial ? "Ends" : "Due"
     if days < 0        { return "\(abs(days))d overdue" }
     else if days == 0  { return "\(prefix) today" }
@@ -610,11 +638,12 @@ fileprivate func relativeDueText(for date: Date, isTrial: Bool) -> String {
     }
 }
 
-fileprivate func dueColor(for date: Date) -> Color {
-    let days = Calendar.current.dateComponents(
+fileprivate func dueColor(for date: Date, todayStart: Date) -> Color {
+    let calendar = Calendar.current
+    let days = calendar.dateComponents(
         [.day],
-        from: Calendar.current.startOfDay(for: Date()),
-        to: Calendar.current.startOfDay(for: date)
+        from: todayStart,
+        to: calendar.startOfDay(for: date)
     ).day ?? 0
     if days < 0    { return SpendyColors.expenseRed }
     if days <= 3   { return SpendyColors.warningOrange }

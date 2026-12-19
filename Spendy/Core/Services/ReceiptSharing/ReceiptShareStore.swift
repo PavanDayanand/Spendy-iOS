@@ -29,7 +29,7 @@ enum ReceiptShareError: LocalizedError {
         switch self {
         case .unavailable: "Open Spendy once to make your accounts and categories available, then share the receipt again."
         case .duplicate: "This receipt has already been added to Spendy."
-        case .invalidEntry: "Check the amount, note, category, account, and date before adding."
+        case .invalidEntry: "Check the amount, account, and date before adding."
         }
     }
 }
@@ -40,9 +40,19 @@ enum ReceiptShareStore {
                                       context: ReceiptShareContext, at root: URL? = nil) throws {
         guard result.hasDetectedDate, result.currencySymbol == context.currencySymbol,
               result.paymentStatus != .pending, result.paymentStatus != .failed else { throw ReceiptShareError.invalidEntry }
+        let categoryId = result.suggestedCategoryId?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let rawTitle = result.merchantName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title: String
+        if !rawTitle.isEmpty {
+            title = rawTitle
+        } else if let category = context.categories.first(where: { $0.id == categoryId && $0.type == result.transactionType }) {
+            title = category.label
+        } else {
+            title = "Receipt"
+        }
         try enqueue(SharedReceiptEntry(sourceKey: sourceKey(data: sourceData, recognizedText: result.rawRecognizedText),
-            title: result.merchantName, amount: result.totalAmount, type: result.transactionType,
-            categoryId: result.suggestedCategoryId ?? "", accountId: result.suggestedAccountId ?? "",
+            title: title, amount: result.totalAmount, type: result.transactionType,
+            categoryId: categoryId, accountId: result.suggestedAccountId ?? "",
             date: result.date, currencySymbol: context.currencySymbol, currencyCode: context.currencyCode), at: root)
     }
 
@@ -82,7 +92,7 @@ enum ReceiptShareStore {
     static func enqueue(_ entry: SharedReceiptEntry, at root: URL? = nil) throws {
         guard entry.amount.isFinite, entry.amount > 0, entry.type != .transfer,
               !entry.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !entry.categoryId.isEmpty, !entry.accountId.isEmpty, !entry.currencySymbol.isEmpty, !entry.currencyCode.isEmpty,
+              !entry.accountId.isEmpty, !entry.currencySymbol.isEmpty, !entry.currencyCode.isEmpty,
               entry.date.timeIntervalSince1970.isFinite,
               entry.sourceKey.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil else {
             throw ReceiptShareError.invalidEntry
@@ -90,9 +100,11 @@ enum ReceiptShareStore {
         try coordinated(at: root) { directory in
             let context = try JSONDecoder().decode(ReceiptShareContext.self,
                 from: Data(contentsOf: directory.appending(path: "context.json")))
+            let categoryIsValid = entry.categoryId.isEmpty
+                || context.categories.contains(where: { $0.id == entry.categoryId && $0.type == entry.type && !$0.isHidden })
             guard context.currencySymbol == entry.currencySymbol, context.currencyCode == entry.currencyCode,
                   context.accounts.contains(where: { $0.id == entry.accountId }),
-                  context.categories.contains(where: { $0.id == entry.categoryId && $0.type == entry.type && !$0.isHidden }) else {
+                  categoryIsValid else {
                 throw ReceiptShareError.unavailable
             }
             for folder in ["pending", "imported"] {

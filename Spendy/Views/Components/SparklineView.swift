@@ -235,7 +235,6 @@ struct InteractiveSparklineView: View {
     var currencySymbol: String = "$"
     var height: CGFloat = 80
     
-    @State private var dragX: CGFloat? = nil
     @State private var selectedIndex: Int? = nil
     
     var body: some View {
@@ -353,7 +352,6 @@ struct InteractiveSparklineView: View {
                     .onChanged { value in
                         guard case .second(true, let drag?) = value else { return }
                         let locationX = drag.location.x
-                        dragX = locationX
                         let newIdx = max(0, min(count - 1, Int(round((locationX / w) * CGFloat(count - 1)))))
                         if selectedIndex != newIdx {
                             selectedIndex = newIdx
@@ -363,14 +361,12 @@ struct InteractiveSparklineView: View {
                     .onEnded { _ in
                         withAnimation(.easeOut(duration: 0.2)) {
                             selectedIndex = nil
-                            dragX = nil
                         }
                     }
             )
             .onChange(of: isHoldingPreview) { _, holding in
                 if !holding {
                     selectedIndex = nil
-                    dragX = nil
                 }
             }
             .accessibilityHint("Hold and slide to preview a value. Release to dismiss the preview.")

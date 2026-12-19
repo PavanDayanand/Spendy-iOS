@@ -40,6 +40,7 @@ struct AllTransactionsView: View {
     @State private var inspectingTransaction: Transaction? = nil
     @State private var editingTransaction: Transaction? = nil
     @State private var showAddTransaction: Bool = false
+    @State private var isUncategorizedExpanded: Bool = false
     
     // MARK: - Filtered Transactions
     private var filteredTransactions: [Transaction] {
@@ -82,13 +83,19 @@ struct AllTransactionsView: View {
         return txs.sorted(by: { $0.date > $1.date })
     }
     
+    private var uncategorizedTransactions: [Transaction] {
+        guard selectedCategoryIDs == nil, spendingScope == nil else { return [] }
+        return filteredTransactions.filter { store.isUncategorized($0) }
+    }
+
     // MARK: - Date Grouped Tuples: (DateTitle, GroupNetTotal, [Transaction])
     private var groupedTransactions: [(String, Double, [Transaction])] {
         let calendar = Calendar.current
         var groups: [String: [Transaction]] = [:]
         var order: [String] = []
+        let uncategorizedIDs = Set(uncategorizedTransactions.map(\.id))
         
-        for tx in filteredTransactions {
+        for tx in filteredTransactions where !uncategorizedIDs.contains(tx.id) {
             let key: String
             if calendar.isDateInToday(tx.date) {
                 key = "Today"
@@ -199,6 +206,16 @@ struct AllTransactionsView: View {
                                     .frame(maxWidth: .infinity)
                             } else {
                                 LazyVStack(spacing: 20) {
+                                    if !uncategorizedTransactions.isEmpty {
+                                        UncategorizedStackSection(
+                                            transactions: uncategorizedTransactions,
+                                            isExpanded: $isUncategorizedExpanded,
+                                            onInspect: { tx in
+                                                inspectingTransaction = tx
+                                            }
+                                        )
+                                    }
+
                                     ForEach(groupedTransactions, id: \.0) { groupTitle, groupNet, txs in
                                         VStack(alignment: .leading, spacing: 10) {
                                             // Section Header: Date (Left) & Group Total (Right)

@@ -832,6 +832,15 @@ final class ExpenseStore {
     
     // MARK: - Lookup Helpers
     func category(for id: String) -> Category {
+        let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            return Category(
+                id: "",
+                label: "Uncategorized",
+                sfSymbol: "questionmark",
+                colorHex: "#8E8E93"
+            )
+        }
         if _cachedCategoryMap == nil {
             var map: [String: Category] = [:]
             for cat in categories {
@@ -839,15 +848,30 @@ final class ExpenseStore {
             }
             _cachedCategoryMap = map
         }
-        if let found = _cachedCategoryMap?[id] {
+        if let found = _cachedCategoryMap?[trimmed] {
             return found
         }
         return Category(
-            id: id,
-            label: id.capitalized,
+            id: trimmed,
+            label: trimmed.capitalized,
             sfSymbol: SFIcons.wallet,
             colorHex: "#007AFF"
         )
+    }
+
+    func isUncategorized(_ transaction: Transaction) -> Bool {
+        guard transaction.type != .transfer else { return false }
+        let trimmed = transaction.categoryId.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return true }
+        return !categories.contains(where: { $0.id == trimmed })
+    }
+
+    func categorizeTransaction(_ transaction: Transaction, to category: Category) {
+        guard transaction.type != .transfer else { return }
+        var updated = transaction
+        updated.categoryId = category.id
+        updated.type = category.type
+        updateTransaction(updated)
     }
     
     func account(for id: String) -> Account {

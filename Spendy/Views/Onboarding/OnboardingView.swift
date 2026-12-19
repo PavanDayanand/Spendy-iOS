@@ -221,22 +221,6 @@ public struct OnboardingView: View {
         }
     }
 
-    private func heading(_ eyebrow: String, _ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(eyebrow)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Text(title)
-                .font(AppTypography.largeTitle)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Text(detail)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
     private func featurePage<Preview: View>(_ title: String, _ detail: String, @ViewBuilder preview: () -> Preview) -> some View {
         VStack(spacing: 24) {
             preview()

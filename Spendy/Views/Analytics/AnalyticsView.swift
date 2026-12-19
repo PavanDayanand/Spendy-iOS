@@ -122,7 +122,6 @@ struct AnalyticsView: View {
     
     // Interactive Selected Chart Items
     @State private var selectedCategoryForSheet: Category? = nil
-    @State private var isBreakdownExpanded = false
     @State private var selectedAccountForSheet: Account? = nil
     @State private var showSubscriptionSheet: Bool = false
     @State private var selectedSubscriptionIdForDetail: String? = nil

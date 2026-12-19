@@ -61,7 +61,6 @@ struct GlassTabBar: View {
     var receiptMenuRequest: Int = 0
     var onReceiptIntroduction: () -> Void = {}
     var onReceiptSource: (ReceiptSourceMenuButton.Source) -> Void = { _ in }
-    @Namespace private var dockNamespace
 
     private var circleButtonSize: CGFloat {
         isExpanded ? 56 : 50
@@ -78,62 +77,78 @@ struct GlassTabBar: View {
 
     private func dockContent(compact: Bool) -> some View {
         let spacing: CGFloat = compact ? 8 : (isExpanded ? 12 : 8)
-        return HStack(spacing: spacing) {
-                // Navigation Circle Buttons with adaptive responsive spacing
-                HStack(spacing: spacing) {
-                    // 1. Home Circle Liquid Glass Button
-                    navLiquidGlassButton(
-                        tab: .home,
-                        symbol: selectedTab == .home ? "house.fill" : "house",
-                        label: "Home", compact: compact
-                    )
+        let horizontalPadding: CGFloat = compact ? 12 : (isExpanded ? 16 : 22)
+        let navLeadingPadding: CGFloat = isExpanded ? 6 : 4
+        let isSubscriptions = selectedTab == .subscriptions
+        let showsScan = selectedTab == .home
+        let showsAdd = !isSubscriptions
+        let trailingOffscreenX: CGFloat = 220
 
-                    // 2. Subscriptions Circle Liquid Glass Button (SF Symbol: arrow.triangle.2.circlepath)
-                    navLiquidGlassButton(
-                        tab: .subscriptions,
-                        symbol: SFIcons.subscriptions,
-                        label: "Subscriptions", compact: compact
-                    )
-                }
-                .padding(.leading, isExpanded ? 6 : 4)
+        return ZStack {
+            // Left -> Center navigation pair (slides smoothly, zero inserted/removed views)
+            HStack(spacing: spacing) {
+                navLiquidGlassButton(
+                    tab: .home,
+                    symbol: selectedTab == .home ? "house.fill" : "house",
+                    label: "Home",
+                    compact: compact
+                )
 
-                if selectedTab != .subscriptions {
-                    Spacer(minLength: compact ? 0 : (isExpanded ? 12 : 8))
+                navLiquidGlassButton(
+                    tab: .subscriptions,
+                    symbol: SFIcons.subscriptions,
+                    label: "Subscriptions",
+                    compact: compact
+                )
+            }
+            .padding(.leading, isSubscriptions ? 0 : navLeadingPadding)
+            .frame(maxWidth: .infinity, alignment: isSubscriptions ? .center : .leading)
 
-                    if selectedTab == .home {
-                        ReceiptSourceMenuButton(usesDockStyle: true,
-                            needsIntroduction: receiptNeedsIntroduction,
-                            presentationRequest: receiptMenuRequest,
-                            onIntroduction: onReceiptIntroduction,
-                            onSelect: onReceiptSource)
-                            .frame(width: 44, height: 44)
-                            .nativeLiquidGlassCircle(isInteractive: true)
-                            .accessibilityHint("Choose a receipt image to review before adding")
-                    }
+            // Trailing action controls slide off the right edge cleanly instead of vanishing in place
+            HStack(spacing: spacing) {
+                ReceiptSourceMenuButton(
+                    usesDockStyle: true,
+                    needsIntroduction: receiptNeedsIntroduction,
+                    presentationRequest: receiptMenuRequest,
+                    onIntroduction: onReceiptIntroduction,
+                    onSelect: onReceiptSource
+                )
+                .frame(width: 44, height: 44)
+                .nativeLiquidGlassCircle(isInteractive: true)
+                .accessibilityHint("Choose a receipt image to review before adding")
+                .offset(x: showsScan || isSubscriptions ? 0 : 96)
+                .opacity(showsScan || isSubscriptions ? 1 : 0)
+                .allowsHitTesting(showsScan)
+                .accessibilityHidden(!showsScan)
+                .zIndex(1)
 
-                    // Transaction entry belongs on Home; Subscriptions has its own add button.
-                    Button {
-                        HapticsManager.shared.trigger(.cardSnap)
-                        onQuickAdd()
-                    } label: {
-                        quickAddLabel
+                // Transaction entry belongs on Home/Stats; Subscriptions has its own add button.
+                Button {
+                    HapticsManager.shared.trigger(.cardSnap)
+                    onQuickAdd()
+                } label: {
+                    quickAddLabel
                         .padding(.horizontal, compact ? 16 : (isExpanded ? 24 : 18))
                         .frame(height: pillHeight)
                         .contentShape(Capsule())
                         .modifier(HeroSpendLiquidGlassModifier(tint: SpendyColors.elevatedControlFill))
-                    }
-                    .buttonStyle(LiquidScaleButtonStyle())
-                    .spendyNavigationSource(AppTransitionIDs.quickAddButton, in: composeNamespace)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Add Transaction")
-
-                    .accessibilityAddTraits(.isButton)
                 }
+                .buttonStyle(LiquidScaleButtonStyle())
+                .spendyNavigationSource(AppTransitionIDs.quickAddButton, in: composeNamespace)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Add Transaction")
+                .accessibilityAddTraits(.isButton)
+                .zIndex(2)
             }
-            .padding(.horizontal, compact ? 12 : (isExpanded ? 16 : 22))
-            .frame(maxWidth: .infinity, alignment: selectedTab == .subscriptions ? .center : .leading)
-            .animation(reduceMotion ? nil : AppMotion.fluidSpring, value: isExpanded)
-            .animation(reduceMotion ? nil : AppMotion.fluidSpring, value: selectedTab)
+            .offset(x: isSubscriptions ? trailingOffscreenX : 0)
+            .allowsHitTesting(showsAdd)
+            .accessibilityHidden(!showsAdd)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, horizontalPadding)
+        .frame(maxWidth: .infinity)
+        .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86), value: isExpanded)
+        .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86), value: selectedTab)
     }
 
     // Keep the accent action independent of the dock’s glass grouping.
@@ -172,9 +187,7 @@ struct GlassTabBar: View {
     private func selectWithHaptic(_ tab: AppTab) {
         guard selectedTab != tab else { return }
         HapticsManager.shared.trigger(.selection)
-        withAnimation(reduceMotion ? nil : AppMotion.snappySpring) {
-            selectedTab = tab
-        }
+        selectedTab = tab
     }
 }
 
@@ -191,14 +204,13 @@ private struct CircleLiquidGlassModifier: ViewModifier {
                     in: .circle
                 )
                 .overlay {
-                    if isSelected {
-                        Circle()
-                            .fill(Color(uiColor: .dynamic(
-                                light: UIColor(white: 0.0, alpha: 0.08),
-                                dark: UIColor(white: 1.0, alpha: 0.16)
-                            )))
-                            .allowsHitTesting(false)
-                    }
+                    Circle()
+                        .fill(Color(uiColor: .dynamic(
+                            light: UIColor(white: 0.0, alpha: 0.08),
+                            dark: UIColor(white: 1.0, alpha: 0.14)
+                        )))
+                        .opacity(isSelected ? 1 : 0)
+                        .allowsHitTesting(false)
                 }
                 .shadow(color: Color.black.opacity(isSelected ? 0.16 : 0.08), radius: 8, x: 0, y: 3)
         } else {
