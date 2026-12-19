@@ -879,7 +879,7 @@ final class ExpenseStore {
         HapticsManager.shared.trigger(.light)
     }
     
-    func addTransaction(_ transaction: Transaction) {
+    func addTransaction(_ transaction: Transaction, showsStatusPill: Bool = true) {
         var transaction = transaction
         if transaction.type == .transfer {
             transaction.toAmount = transaction.amount
@@ -890,6 +890,9 @@ final class ExpenseStore {
             transactions.insert(transaction, at: 0)
         }
         HapticsManager.shared.trigger(.success)
+        if showsStatusPill {
+            showTransactionPill(for: transaction, prefix: nil)
+        }
     }
 
     func addTransactionFromIntent(_ transaction: Transaction) {
@@ -909,6 +912,7 @@ final class ExpenseStore {
         guard !pending.isEmpty else { return }
 
         var didInsert = false
+        var insertedItems: [Transaction] = []
         for item in pending {
             let id = UUID(uuidString: item.id) ?? UUID()
             if transactions.contains(where: { $0.id == id }) { continue }
@@ -917,20 +921,19 @@ final class ExpenseStore {
                 : (accounts.first(where: { $0.id == "cash" })?.id ?? accounts.first?.id ?? "cash")
             let txType: TransactionType = item.isTransfer ? .transfer : (item.isExpense ? .expense : .income)
             let toId = item.isTransfer ? item.toAccountId : nil
-            transactions.insert(
-                Transaction(
-                    id: id,
-                    title: item.title,
-                    amount: item.amount,
-                    type: txType,
-                    categoryId: item.categoryId,
-                    accountId: accountId,
-                    toAccountId: toId,
-                    date: item.date,
-                    notes: item.notes
-                ),
-                at: 0
+            let tx = Transaction(
+                id: id,
+                title: item.title,
+                amount: item.amount,
+                type: txType,
+                categoryId: item.categoryId,
+                accountId: accountId,
+                toAccountId: toId,
+                date: item.date,
+                notes: item.notes
             )
+            transactions.insert(tx, at: 0)
+            insertedItems.append(tx)
             didInsert = true
         }
 
@@ -938,14 +941,37 @@ final class ExpenseStore {
         if persistenceError == nil {
             WidgetDataManager.shared.acknowledgePendingTransactions(ids: Set(pending.map(\.id)))
         }
-        if didInsert { HapticsManager.shared.trigger(.success) }
+        if didInsert {
+            HapticsManager.shared.trigger(.success)
+            if insertedItems.count == 1, let single = insertedItems.first {
+                showTransactionPill(for: single, prefix: nil, duration: 3.0)
+            } else if insertedItems.count > 1 {
+                let icons = insertedItems.prefix(3).map { pillIcon(for: $0) }
+                SpendyStatusPillCenter.shared.show(
+                    SpendyStatusPill(
+                        icons: icons,
+                        title: "\(insertedItems.count) synced",
+                        duration: 3.2
+                    )
+                )
+            }
+        }
     }
     
     func deleteTransaction(id: UUID) {
+        let removedTitle = transactions.first(where: { $0.id == id })?.title
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             transactions.removeAll(where: { $0.id == id })
         }
         HapticsManager.shared.trigger(.medium)
+        if let removedTitle {
+            let trimmed = removedTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+            SpendyStatusPillCenter.shared.show(
+                symbol: "trash.fill",
+                title: trimmed.isEmpty ? "Deleted" : "Deleted · \(trimmed)",
+                duration: 2.5
+            )
+        }
     }
     
     func updateTransaction(_ transaction: Transaction) {
@@ -960,6 +986,7 @@ final class ExpenseStore {
                 transactions[index] = transaction
             }
             HapticsManager.shared.trigger(.light)
+            showTransactionPill(for: transaction, prefix: "Updated", duration: 2.6)
         }
     }
     
@@ -968,6 +995,12 @@ final class ExpenseStore {
             accounts.append(account)
         }
         HapticsManager.shared.trigger(.success)
+        SpendyStatusPillCenter.shared.show(
+            symbol: account.sfSymbol,
+            monogramName: account.label,
+            title: "Added \(account.label)",
+            duration: 2.6
+        )
     }
     
     func updateAccount(_ account: Account) {
@@ -1029,6 +1062,12 @@ final class ExpenseStore {
             categories.append(category)
         }
         HapticsManager.shared.trigger(.success)
+        SpendyStatusPillCenter.shared.show(
+            symbol: category.sfSymbol,
+            monogramName: category.label,
+            title: "Added \(category.label)",
+            duration: 2.6
+        )
     }
     
     func updateCategory(_ category: Category) {
@@ -1093,6 +1132,13 @@ final class ExpenseStore {
             subscriptions.append(subscription)
         }
         HapticsManager.shared.trigger(.success)
+        SpendyStatusPillCenter.shared.show(
+            symbol: subscription.sfSymbol,
+            monogramName: subscription.name,
+            title: "Added \(subscription.name)",
+            amountText: formattedPillAmount(subscription.amount),
+            duration: 2.8
+        )
     }
     
     func updateSubscription(_ subscription: Subscription) {
@@ -1101,11 +1147,20 @@ final class ExpenseStore {
                 subscriptions[index] = subscription
             }
             HapticsManager.shared.trigger(.light)
+            SpendyStatusPillCenter.shared.show(
+                symbol: subscription.sfSymbol,
+                monogramName: subscription.name,
+                title: "Updated \(subscription.name)",
+                amountText: formattedPillAmount(subscription.amount),
+                duration: 2.5
+            )
         }
     }
     
     func toggleSubscriptionPause(id: UUID) {
         if let index = subscriptions.firstIndex(where: { $0.id == id }) {
+            let subName = subscriptions[index].name
+            let willPause = !subscriptions[index].isPaused
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                 if subscriptions[index].isPaused {
                     subscriptions[index].isPaused = false
@@ -1116,6 +1171,11 @@ final class ExpenseStore {
                 }
             }
             HapticsManager.shared.trigger(.selection)
+            SpendyStatusPillCenter.shared.show(
+                symbol: willPause ? "pause.fill" : "play.fill",
+                title: willPause ? "Paused \(subName)" : "Resumed \(subName)",
+                duration: 2.4
+            )
         }
     }
     
@@ -1141,7 +1201,14 @@ final class ExpenseStore {
                 notes: "Subscription payment for \(sub.name)",
                 subscriptionId: sub.id.uuidString
             )
-            addTransaction(newTx)
+            addTransaction(newTx, showsStatusPill: false)
+            SpendyStatusPillCenter.shared.show(
+                symbol: sub.sfSymbol,
+                monogramName: sub.name,
+                title: "Paid \(sub.name)",
+                amountText: formattedPillAmount(sub.amount),
+                duration: 3.0
+            )
             
             let calendar = Calendar.current
             var nextDate = sub.nextBillingDate
@@ -1174,10 +1241,18 @@ final class ExpenseStore {
     }
     
     func deleteSubscription(id: UUID) {
+        let removedName = subscriptions.first(where: { $0.id == id })?.name
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             subscriptions.removeAll(where: { $0.id == id })
         }
         HapticsManager.shared.trigger(.medium)
+        if let removedName {
+            SpendyStatusPillCenter.shared.show(
+                symbol: "trash.fill",
+                title: "Removed \(removedName)",
+                duration: 2.5
+            )
+        }
     }
     
     /// Total monthly normalized committed amount for all active, non-trial subscriptions
@@ -1424,6 +1499,12 @@ final class ExpenseStore {
             budget.isActive = true
         }
         HapticsManager.shared.trigger(.success)
+        SpendyStatusPillCenter.shared.show(
+            symbol: "chart.pie.fill",
+            title: "Budget updated",
+            amountText: formattedPillAmount(amount),
+            duration: 2.8
+        )
     }
     
     func deleteBudget() {
@@ -1433,6 +1514,11 @@ final class ExpenseStore {
             budget.categoryBudgets = [:]
         }
         HapticsManager.shared.trigger(.medium)
+        SpendyStatusPillCenter.shared.show(
+            symbol: "trash.fill",
+            title: "Budget cleared",
+            duration: 2.5
+        )
     }
     
     func updateCategoryBudget(categoryId: String, limit: Double) {
@@ -1653,18 +1739,66 @@ final class ExpenseStore {
             }
             scheduleSave()
             HapticsManager.shared.trigger(.success)
+            SpendyStatusPillCenter.shared.show(
+                symbol: "square.and.arrow.down.fill",
+                title: "Backup restored",
+                duration: 3.0
+            )
             return true
         } catch {
             if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                object["categories"] is [String: Any], importWebExportJSON(data: data) {
+                SpendyStatusPillCenter.shared.show(
+                    symbol: "square.and.arrow.down.fill",
+                    title: "Backup restored",
+                    duration: 3.0
+                )
                 return true
             }
             #if DEBUG
             print("Spendy backup import failed.")
             #endif
             HapticsManager.shared.trigger(.error)
+            SpendyStatusPillCenter.shared.show(
+                symbol: "exclamationmark.triangle.fill",
+                title: "Invalid backup",
+                duration: 3.2
+            )
             return false
         }
+    }
+
+    // MARK: - Status Pill Formatting Helpers
+
+    private func formattedPillAmount(_ amount: Double) -> String {
+        let isWhole = abs(amount.rounded() - amount) < 0.005
+        return amount.formattedCurrency(symbol: currencySymbol, decimals: isWhole ? 0 : 2)
+    }
+
+    private func pillIcon(for transaction: Transaction) -> SpendyStatusPillIcon {
+        if transaction.type == .transfer {
+            return SpendyStatusPillIcon(symbol: "arrow.left.arrow.right")
+        }
+        let cat = category(for: transaction.categoryId)
+        return SpendyStatusPillIcon(symbol: cat.sfSymbol, monogramName: cat.label)
+    }
+
+    private func showTransactionPill(for transaction: Transaction, prefix: String?, duration: TimeInterval = 3.0) {
+        let icon = pillIcon(for: transaction)
+        let rawTitle = transaction.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseTitle = rawTitle.isEmpty
+            ? (transaction.type == .transfer ? "Transfer" : category(for: transaction.categoryId).label)
+            : rawTitle
+        let displayTitle = prefix.map { "\($0) · \(baseTitle)" } ?? baseTitle
+        let signPrefix = transaction.type == .income ? "+" : ""
+        SpendyStatusPillCenter.shared.show(
+            SpendyStatusPill(
+                icons: [icon],
+                title: displayTitle,
+                amountText: "\(signPrefix)\(formattedPillAmount(transaction.amount))",
+                duration: duration
+            )
+        )
     }
     
     private func importWebExportJSON(data: Data) -> Bool {

@@ -109,6 +109,9 @@ struct MainTabView: View {
                 .animation(reduceMotion ? nil : AppMotion.fluidSpring, value: isDockVisible)
             }
         }
+        .overlay(alignment: .top) {
+            SpendyStatusPillOverlay()
+        }
         .environment(\.spendyUsesSystemNavigation, usesSystemNavigation)
         .onPreferenceChange(SpendySystemNavigationPreference.self) { systemNavigationRequested = $0 }
         .confirmationDialog("Receipt image", isPresented: $showReceiptSourceChoices, titleVisibility: .visible) {
