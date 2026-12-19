@@ -36,7 +36,23 @@ extension WidgetDataManager {
                 name: account.label,
                 sfSymbol: account.sfSymbol.isEmpty ? account.type.defaultSymbol : account.sfSymbol,
                 colorHex: account.colorHex,
-                order: account.order
+                order: account.order,
+                balance: store.balance(for: account.id),
+                accountType: account.type.rawValue
+            )
+        })
+        saveSubscriptions(store.subscriptions.map { sub in
+            WidgetSubscriptionRecord(
+                id: sub.id.uuidString,
+                name: sub.name,
+                amount: sub.amount,
+                cycle: sub.cycle.rawValue,
+                renewalDate: sub.nextBillingDate,
+                sfSymbol: sub.sfSymbol,
+                colorHex: sub.colorHex,
+                isTrial: sub.isTrial,
+                isPaused: sub.isPaused,
+                isCancelled: sub.isCancelled
             )
         })
         // Publish last so a requested timeline sees the matching entity records.

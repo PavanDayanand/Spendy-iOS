@@ -135,7 +135,7 @@ struct SpendyApp: App {
         store.ingestSharedReceipts()
         WidgetDataManager.shared.publish(from: store)
         SpendyShortcutsProvider.updateAppShortcutParameters()
-        indexCategoriesForSiri()
+        indexEntitiesForSiri()
         quickActionManager.registerDynamicShortcuts()
         if WidgetDataManager.shared.consumePendingQuickAdd() {
             quickActionManager.triggerQuickAdd()
@@ -143,26 +143,28 @@ struct SpendyApp: App {
     }
 
     @MainActor
-    private func indexCategoriesForSiri() {
+    private func indexEntitiesForSiri() {
         let categories = WidgetDataManager.shared.loadCategories()
             .filter { !$0.isHidden }
-            .map {
-                CategoryAppEntity(
-                    id: $0.id,
-                    name: $0.name,
-                    sfSymbol: $0.sfSymbol,
-                    colorHex: $0.colorHex,
-                    isExpense: $0.isExpense
-                )
-            }
+            .map { CategoryAppEntityQuery().makeEntity($0) }
+        let accounts = WidgetDataManager.shared.loadAccounts()
+            .map { AccountAppEntityQuery().makeEntity($0) }
+        let subscriptions = WidgetDataManager.shared.loadSubscriptions()
+            .filter { !$0.isCancelled }
+            .map { SubscriptionAppEntityQuery().makeEntity($0) }
+
         Task {
-            let index = CSSearchableIndex(name: "SpendyCategories")
+            let index = CSSearchableIndex(name: "SpendyEntities")
             do {
                 try await index.deleteAppEntities(ofType: CategoryAppEntity.self)
+                try await index.deleteAppEntities(ofType: AccountAppEntity.self)
+                try await index.deleteAppEntities(ofType: SubscriptionAppEntity.self)
                 try await index.indexAppEntities(categories)
+                try await index.indexAppEntities(accounts)
+                try await index.indexAppEntities(subscriptions)
             } catch {
                 #if DEBUG
-                print("Category indexing for Siri failed: \(error)")
+                print("Entity indexing for Siri failed: \(error)")
                 #endif
             }
         }

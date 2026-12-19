@@ -14,6 +14,7 @@ nonisolated enum SpendyAppGroup {
     static let snapshotKey = "spendy_widget_snapshot_data"
     static let categoriesKey = "spendy_widget_categories_data"
     static let accountsKey = "spendy_widget_accounts_data"
+    static let subscriptionsKey = "spendy_widget_subscriptions_data"
     static let pendingTransactionsKey = "spendy_widget_pending_transactions"
     static let pendingQuickAddKey = "spendy_widget_pending_quick_add"
     static let pendingShortcutLogKey = "spendy_widget_pending_shortcut_log"
@@ -92,6 +93,21 @@ nonisolated struct WidgetAccountRecord: Identifiable, Codable, Hashable, Sendabl
     let sfSymbol: String
     let colorHex: String
     let order: Int
+    var balance: Double? = nil
+    var accountType: String? = nil
+}
+
+nonisolated struct WidgetSubscriptionRecord: Identifiable, Codable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let amount: Double
+    let cycle: String
+    let renewalDate: Date
+    let sfSymbol: String
+    let colorHex: String
+    let isTrial: Bool
+    let isPaused: Bool
+    let isCancelled: Bool
 }
 
 nonisolated struct PendingWidgetTransaction: Identifiable, Codable, Hashable, Sendable {
@@ -490,6 +506,14 @@ nonisolated final class WidgetDataManager: @unchecked Sendable {
         return SpendyWidgetSnapshot.fallbackAccounts
     }
 
+    func saveSubscriptions(_ subscriptions: [WidgetSubscriptionRecord]) {
+        persist(subscriptions, key: SpendyAppGroup.subscriptionsKey, filename: "widget_subscriptions.json")
+    }
+
+    func loadSubscriptions() -> [WidgetSubscriptionRecord] {
+        load(key: SpendyAppGroup.subscriptionsKey, filename: "widget_subscriptions.json") ?? []
+    }
+
     private func persist<T: Encodable>(_ value: T, key: String, filename: String) {
         guard let data = try? encoder.encode(value) else { return }
         defaults.set(data, forKey: key)
@@ -562,14 +586,17 @@ nonisolated final class WidgetDataManager: @unchecked Sendable {
         categoryName: String,
         categorySymbol: String,
         categoryColorHex: String,
+        accountId: String? = nil,
+        date: Date = Date(),
         note: String?
     ) {
         let snapshot = loadSnapshot()
+        let resolvedAccountId = accountId ?? snapshot.defaultAccountId
+        let trimmedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = (trimmedNote?.isEmpty == false) ? trimmedNote! : categoryName
         let item = PendingWidgetTransaction(
             id: UUID().uuidString,
-            title: (note?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
-                ? note!.trimmingCharacters(in: .whitespacesAndNewlines)
-                : categoryName,
+            title: title,
             amount: abs(amount),
             isExpense: isExpense,
             isTransfer: false,
@@ -577,10 +604,10 @@ nonisolated final class WidgetDataManager: @unchecked Sendable {
             categoryName: categoryName,
             categorySymbol: categorySymbol,
             categoryColorHex: categoryColorHex,
-            accountId: snapshot.defaultAccountId,
+            accountId: resolvedAccountId,
             toAccountId: nil,
-            notes: note,
-            date: Date()
+            notes: trimmedNote,
+            date: date
         )
         enqueuePendingTransaction(item)
         saveSnapshot(applying: item, to: snapshot)

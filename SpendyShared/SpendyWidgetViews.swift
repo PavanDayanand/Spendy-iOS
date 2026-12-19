@@ -11,20 +11,11 @@ import UIKit
 import WidgetKit
 
 enum SpendyWidgetPalette {
-    // Sampled from the supplied Reminders reference: a subtle charcoal-to-black finish.
-    // The widget container remains removable for Clear, tinted, and StandBy rendering.
-    static let canvas = LinearGradient(
-        colors: [
-            Color(uiColor: UIColor { trait in
-                trait.userInterfaceStyle == .dark ? UIColor(white: 31 / 255, alpha: 1) : .white
-            }),
-            Color(uiColor: UIColor { trait in
-                trait.userInterfaceStyle == .dark ? UIColor(white: 12 / 255, alpha: 1) : .white
-            })
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
+    // Solid black in Dark Mode (white in Light Mode) so WidgetKit's native container
+    // appearance stays deep and uniform without a washed-out top gradient.
+    static let canvas = Color(uiColor: UIColor { trait in
+        trait.userInterfaceStyle == .dark ? .black : .white
+    })
     static let text = Color(uiColor: .label)
     static let secondary = Color(uiColor: .secondaryLabel)
     static let tertiary = Color(uiColor: .tertiaryLabel)
@@ -66,6 +57,7 @@ struct SpendyWidgetAmount: View {
     let symbol: String
     var size: CGFloat = 28
     var color: Color = SpendyWidgetPalette.text
+    var minimumScale: CGFloat = 0.58
 
     var body: some View {
         Text(SpendyWidgetFormat.amount(amount, symbol: symbol, decimals: amount == 0 || abs(amount) >= 100 ? 0 : 2))
@@ -73,7 +65,7 @@ struct SpendyWidgetAmount: View {
         .contentTransition(.numericText())
         .foregroundStyle(color)
         .lineLimit(1)
-        .minimumScaleFactor(0.58)
+        .minimumScaleFactor(minimumScale)
     }
 }
 
@@ -310,17 +302,21 @@ struct SpendySmallWidgetView: View {
 struct SpendyBudgetArc: View {
     let progress: Double?
     var radius: CGFloat = 58
+    var lineWidth: CGFloat = 10
     var showsPercentage = true
 
     var body: some View {
         ZStack {
-            SpendyBudgetArcDrawing(progress: progress, lineWidth: 8,
+            SpendyBudgetArcDrawing(progress: progress, lineWidth: lineWidth,
                 tint: SpendyWidgetPalette.text, track: SpendyWidgetPalette.text.opacity(0.09))
                 .widgetAccentable()
             if showsPercentage {
                 Text(progress.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "—")
                     .spendyNumberFont(size: radius * 0.40, weight: .semibold)
                     .foregroundStyle(SpendyWidgetPalette.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, lineWidth + 4)
             }
         }
         .frame(width: radius * 2, height: radius * 2)
@@ -339,9 +335,18 @@ struct SpendyBudgetWidgetView: View {
     private var amount: Double { snapshot.budgetOverage > 0 ? snapshot.budgetOverage : snapshot.remainingBudget }
 
     private var balance: some View {
-        VStack(alignment: isSmall ? .center : .leading, spacing: 3) {
-            SpendyWidgetAmount(amount: amount, symbol: snapshot.currencySymbol, size: isSmall ? 24 : 32)
-            WidgetSectionLabel(text: snapshot.budgetOverage > 0 ? "over budget" : "left to spend")
+        VStack(alignment: isSmall ? .center : .leading, spacing: isSmall ? 2 : 3) {
+            SpendyWidgetAmount(
+                amount: amount,
+                symbol: snapshot.currencySymbol,
+                size: isSmall ? 21 : 32,
+                minimumScale: isSmall ? 0.5 : 0.58
+            )
+            Text(snapshot.budgetOverage > 0 ? "over budget" : "left to spend")
+                .font(.system(size: isSmall ? 10 : 11, weight: .semibold))
+                .foregroundStyle(SpendyWidgetPalette.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
     }
 
@@ -351,19 +356,27 @@ struct SpendyBudgetWidgetView: View {
             if snapshot.budgetTotal > 0 {
                 Spacer(minLength: 0)
                 if isSmall {
+                    let smallRadius: CGFloat = 55
+                    let smallStroke: CGFloat = 10
+                    let innerSafeWidth = (smallRadius - smallStroke) * 2 - 14
                     ZStack {
-                        SpendyBudgetArc(progress: snapshot.budgetProgress, radius: 54, showsPercentage: false)
+                        SpendyBudgetArc(
+                            progress: snapshot.budgetProgress,
+                            radius: smallRadius,
+                            lineWidth: smallStroke,
+                            showsPercentage: false
+                        )
                         balance
-                            .padding(.horizontal, 22)
-                            .frame(maxWidth: .infinity)
+                            .frame(width: innerSafeWidth)
                             .multilineTextAlignment(.center)
+                            .offset(y: 4)
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 100, alignment: .top)
+                    .frame(height: 98, alignment: .top)
                 } else {
                     HStack(spacing: 16) {
                         balance.frame(maxWidth: .infinity, alignment: .leading)
-                        SpendyBudgetArc(progress: snapshot.budgetProgress, radius: 39)
+                        SpendyBudgetArc(progress: snapshot.budgetProgress, radius: 39, lineWidth: 8)
                     }
                 }
                 Spacer(minLength: 0)

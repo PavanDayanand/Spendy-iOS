@@ -23,6 +23,7 @@ struct AllTransactionsView: View {
     var scopeEnd: Date? = nil
     var scopeAccountID: String? = nil
     var scopeTitle: String? = nil
+    var initialSearchQuery: String = ""
 
     // Search & Filters
     @State private var pinnedHeaderHeight: CGFloat = 116
@@ -245,6 +246,13 @@ struct AllTransactionsView: View {
         .navigationTitle(scopeTitle ?? "All Transactions")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.visible, for: .navigationBar)
+        .onAppear {
+            let trimmed = initialSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty, searchQuery.isEmpty {
+                searchQuery = trimmed
+                isSearchPresented = true
+            }
+        }
         .searchable(text: $searchQuery, isPresented: $isSearchPresented, prompt: "Search transactions")
         .searchPresentationToolbarBehavior(.avoidHidingContent)
         .toolbar {

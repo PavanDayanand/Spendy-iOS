@@ -333,13 +333,13 @@ struct DashboardView: View {
     @State private var selectedCategoryForSheet: Category? = nil
     @State private var categorySpendingScope: SpendingScope? = nil
     @State private var selectedAccountForSheet: Account? = nil
-    
-    
+
     // Filter, Privacy & Expand State
     @State private var selectedAccountId: String = "all"
     @State private var homeSummaryHeight: CGFloat = 0
     @State private var hideBalance: Bool = false
     @State private var showAllTransactions: Bool = false
+    @State private var initialSearchQueryForTransactions: String = ""
     @State private var showEditBudgetSheet: Bool = false
     @State private var analyticsInitialDate: Date? = nil
     @State private var analyticsInitialPeriodFilter: SpendingPeriodFilter?
@@ -574,7 +574,13 @@ struct DashboardView: View {
                 AccountsView()
             }
             .navigationDestination(isPresented: $showAllTransactions) {
-                AllTransactionsView(areFiltersExpanded: false)
+                AllTransactionsView(
+                    areFiltersExpanded: false,
+                    initialSearchQuery: initialSearchQueryForTransactions
+                )
+            }
+            .onChange(of: showAllTransactions) { _, presented in
+                if !presented { initialSearchQueryForTransactions = "" }
             }
             .navigationDestination(item: $selectedCategoryForSheet) { category in
                 CategoryAnalyticsSheet(
@@ -613,6 +619,19 @@ struct DashboardView: View {
                     quickActionManager.requestedCategoryId = nil
                 }
             }
+            .onChange(of: quickActionManager.requestedAccountId) { _, id in
+                if let id, let account = store.accounts.first(where: { $0.id == id }) {
+                    selectedAccountForSheet = account
+                    quickActionManager.requestedAccountId = nil
+                }
+            }
+            .onChange(of: quickActionManager.requestedSearchQuery) { _, query in
+                if let query {
+                    initialSearchQueryForTransactions = query
+                    showAllTransactions = true
+                    quickActionManager.requestedSearchQuery = nil
+                }
+            }
             .onAppear {
                 if let id = quickActionManager.requestedSubscriptionId {
                     initialSubscriptionIdForHub = id
@@ -628,6 +647,16 @@ struct DashboardView: View {
                    let category = store.categories.first(where: { $0.id == id }) {
                     selectedCategoryForSheet = category
                     quickActionManager.requestedCategoryId = nil
+                }
+                if let id = quickActionManager.requestedAccountId,
+                   let account = store.accounts.first(where: { $0.id == id }) {
+                    selectedAccountForSheet = account
+                    quickActionManager.requestedAccountId = nil
+                }
+                if let query = quickActionManager.requestedSearchQuery {
+                    initialSearchQueryForTransactions = query
+                    showAllTransactions = true
+                    quickActionManager.requestedSearchQuery = nil
                 }
             }
         }

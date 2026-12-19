@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 
 struct SubscriptionQuickActionSheet: View {
@@ -42,6 +43,16 @@ struct SubscriptionQuickActionSheet: View {
     }
 
     var body: some View {
+        if #available(iOS 27.0, *) {
+            sheetContent.appEntityIdentifier(
+                EntityIdentifier(for: SubscriptionAppEntity.self, identifier: subscription.id.uuidString)
+            )
+        } else {
+            sheetContent
+        }
+    }
+
+    private var sheetContent: some View {
         SpendyPinnedHeaderLayout {
             header
                 .padding(.horizontal, 20)

@@ -16,6 +16,7 @@ enum SettingsDestination: Hashable {
     case privacyPolicy
     case insights
     case notifications
+    case siri
     case about
 }
 
@@ -102,6 +103,12 @@ struct SettingsView: View {
                                 linkRow(icon: "bell", title: "Notifications", value: nil)
                             }.buttonStyle(.plain)
                             groupDivider
+                            NavigationLink(value: SettingsDestination.siri) {
+                                linkRow(icon: "mic", title: "Siri & Shortcuts", value: nil)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("settings-siri")
+                            groupDivider
                             Toggle(isOn: Binding(
                                 get: { store.hapticsEnabled },
                                 set: { store.hapticsEnabled = $0 }
@@ -173,6 +180,8 @@ struct SettingsView: View {
                     InsightsPreferencesView()
                 case .notifications:
                     NotificationPreferencesView()
+                case .siri:
+                    SiriShowcaseView()
                 case .about:
                     aboutSettingsPage
                 }

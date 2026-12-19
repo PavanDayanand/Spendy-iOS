@@ -23,7 +23,9 @@ final class QuickActionManager {
     var requestedAnalyticsWeekDate: Date? = nil
     var shouldOpenBudget: Bool = false
     var requestedCategoryId: String? = nil
+    var requestedAccountId: String? = nil
     var requestedSubscriptionId: String? = nil
+    var requestedSearchQuery: String? = nil
     
     // Shortcut Item Types
     enum ShortcutType: String {
