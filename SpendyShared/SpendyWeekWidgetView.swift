@@ -24,7 +24,7 @@ struct SpendyWeekWidgetView: View {
                             .lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    SpendyWeekBars(days: snapshot.weeklySpending, accentHex: "", height: 68)
+                    SpendyWeekBars(days: snapshot.weeklySpending, accentHex: "", height: 78)
                         .frame(maxWidth: .infinity)
                 }
             } else {
@@ -32,7 +32,7 @@ struct SpendyWeekWidgetView: View {
                 Text("Last 7 days").font(.system(size: 12, weight: .semibold)).foregroundStyle(SpendyWidgetPalette.secondary)
                 SpendyWidgetAmount(amount: total, symbol: snapshot.currencySymbol, size: resolved == .systemSmall ? 28 : 40)
                 Spacer(minLength: 0)
-                SpendyWeekBars(days: snapshot.weeklySpending, accentHex: "", height: resolved == .systemSmall || resolved == .systemMedium ? 38 : 110)
+                SpendyWeekBars(days: snapshot.weeklySpending, accentHex: "", height: resolved == .systemSmall || resolved == .systemMedium ? 42 : 110)
                 if resolved == .systemLarge || resolved == .systemExtraLarge {
                     Divider().padding(.vertical, 8)
                     HStack {
@@ -44,7 +44,7 @@ struct SpendyWeekWidgetView: View {
             }
             }
         }
-        .spendyWidgetChrome(transparent: glassPreview)
+        .spendyWidgetChrome(transparent: glassPreview, inset: resolved == .systemSmall ? 12 : 16)
         .widgetURL(URL(string: "spendy://analytics"))
         .accessibilityElement(children: .combine)
     }

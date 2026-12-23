@@ -60,12 +60,23 @@ struct SpendyWidgetAmount: View {
     var minimumScale: CGFloat = 0.58
 
     var body: some View {
-        Text(SpendyWidgetFormat.amount(amount, symbol: symbol, decimals: amount == 0 || abs(amount) >= 100 ? 0 : 2))
-            .spendyNumberFont(size: size, weight: .heavy)
-        .contentTransition(.numericText())
+        let fullAmount = SpendyWidgetFormat.amount(amount, symbol: symbol,
+            decimals: amount == 0 || abs(amount) >= 100 ? 0 : 2)
+        ViewThatFits(in: .horizontal) {
+            Text(fullAmount)
+                .spendyNumberFont(size: size, weight: .heavy)
+                .fixedSize()
+            Text(fullAmount)
+                .spendyNumberFont(size: size * 0.75, weight: .heavy)
+                .fixedSize()
+            Text(SpendyWidgetFormat.compactAmount(amount, symbol: symbol))
+                .spendyNumberFont(size: size * 0.75, weight: .heavy)
+                .lineLimit(1)
+                .minimumScaleFactor(minimumScale)
+        }
+        .frame(height: size * 1.25)
         .foregroundStyle(color)
-        .lineLimit(1)
-        .minimumScaleFactor(minimumScale)
+        .accessibilityLabel(fullAmount)
     }
 }
 
@@ -141,9 +152,9 @@ struct SpendyMiniRing: View {
 extension View {
     // Only the container owns the canvas. WidgetKit removes it in Clear,
     // tinted and StandBy appearances; an ordinary background becomes a block.
-    func spendyWidgetChrome(transparent: Bool = false) -> some View {
+    func spendyWidgetChrome(transparent: Bool = false, inset: CGFloat = 16) -> some View {
         self
-            .padding(16)
+            .padding(inset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .containerBackground(for: .widget) {
                 if !transparent { SpendyWidgetPalette.canvas }
@@ -171,10 +182,10 @@ private struct WidgetActionLink: View {
         Link(destination: URL(string: destination)!) {
             VStack(spacing: 5) {
                 Image(systemName: symbol)
-                    .font(.system(size: 23, weight: .medium))
+                    .font(.system(size: 26, weight: .medium))
                     .widgetAccentable()
                 Text(title)
-                    .font(.system(size: 11, weight: .semibold, design: .default))
+                    .font(.system(size: 12, weight: .semibold, design: .default))
                     .lineLimit(1)
             }
             .foregroundStyle(SpendyWidgetPalette.text)
@@ -219,7 +230,7 @@ struct SpendyQuickActionsWidgetView: View {
             }
             Spacer(minLength: 8)
         }
-        .spendyWidgetChrome(transparent: glassPreview)
+        .spendyWidgetChrome(transparent: glassPreview, inset: isSmall ? 12 : 16)
     }
 }
 
@@ -285,13 +296,13 @@ struct SpendySmallWidgetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             WidgetSectionLabel(text: "Today")
-            SpendyWidgetAmount(amount: snapshot.todayTotal, symbol: snapshot.currencySymbol, size: 28)
+            SpendyWidgetAmount(amount: snapshot.todayTotal, symbol: snapshot.currencySymbol, size: 30)
                 .padding(.top, 6)
             Spacer(minLength: 8)
-            SpendyWeekBars(days: snapshot.weeklySpending, accentHex: "", height: 33)
+            SpendyWeekBars(days: snapshot.weeklySpending, accentHex: "", height: 40)
                 .accessibilityLabel("Spending over the last seven days")
         }
-        .spendyWidgetChrome(transparent: glassPreview)
+        .spendyWidgetChrome(transparent: glassPreview, inset: 14)
         .widgetURL(URL(string: "spendy://home"))
         .accessibilityElement(children: .combine)
     }
@@ -334,74 +345,130 @@ struct SpendyBudgetWidgetView: View {
     private var isSmall: Bool { resolvedFamily == .systemSmall }
     private var amount: Double { snapshot.budgetOverage > 0 ? snapshot.budgetOverage : snapshot.remainingBudget }
 
-    private var balance: some View {
-        VStack(alignment: isSmall ? .center : .leading, spacing: isSmall ? 2 : 3) {
-            SpendyWidgetAmount(
-                amount: amount,
-                symbol: snapshot.currencySymbol,
-                size: isSmall ? 21 : 32,
-                minimumScale: isSmall ? 0.5 : 0.58
-            )
-            Text(snapshot.budgetOverage > 0 ? "over budget" : "left to spend")
-                .font(.system(size: isSmall ? 10 : 11, weight: .semibold))
-                .foregroundStyle(SpendyWidgetPalette.secondary)
+    private var daysRemaining: String {
+        "\(snapshot.daysLeft) \(snapshot.daysLeft == 1 ? "day" : "days") left"
+    }
+
+    private func balanceAmount(side: CGFloat) -> some View {
+        let fullAmount = SpendyWidgetFormat.amount(amount, symbol: snapshot.currencySymbol,
+            decimals: amount == 0 || abs(amount) >= 100 ? 0 : 2)
+        return ViewThatFits(in: .horizontal) {
+            Text(fullAmount)
+                .spendyNumberFont(size: side * 0.18, weight: .heavy)
+                .fixedSize()
+            Text(fullAmount)
+                .spendyNumberFont(size: side * 0.13, weight: .heavy)
+                .fixedSize()
+            Text(SpendyWidgetFormat.compactAmount(amount, symbol: snapshot.currencySymbol))
+                .spendyNumberFont(size: side * 0.13, weight: .heavy)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.6)
         }
+        .frame(height: side * 0.24)
+        .foregroundStyle(SpendyWidgetPalette.text)
+    }
+
+    private func gauge(side: CGFloat, showsTitle: Bool = false) -> some View {
+        let stroke = max(12, side * 0.085)
+        return ZStack {
+            SpendyBudgetArc(
+                progress: snapshot.budgetProgress,
+                radius: side / 2,
+                lineWidth: stroke,
+                showsPercentage: false
+            )
+            VStack(spacing: 3) {
+                if showsTitle {
+                    WidgetSectionLabel(text: "Budget")
+                }
+                balanceAmount(side: side)
+                Text(snapshot.budgetOverage > 0 ? "over budget" : "left to spend")
+                    .font(.system(size: max(10, side * 0.065), weight: .medium))
+                    .foregroundStyle(SpendyWidgetPalette.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(width: max(1, side - stroke * 2 - 18))
+            .multilineTextAlignment(.center)
+        }
+        .frame(width: side, height: side)
+    }
+
+    private func summary(expanded: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Budget")
+                .font(.system(size: expanded ? 18 : 12, weight: .semibold))
+                .foregroundStyle(SpendyWidgetPalette.secondary)
+            Spacer(minLength: 4)
+            Text(snapshot.budgetProgress.formatted(.percent.precision(.fractionLength(0))))
+                .spendyNumberFont(size: expanded ? 44 : 28, weight: .bold)
+                .foregroundStyle(SpendyWidgetPalette.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            WidgetSectionLabel(text: "used of \(SpendyWidgetFormat.compactAmount(snapshot.budgetTotal, symbol: snapshot.currencySymbol))")
+            Spacer(minLength: 4)
+            WidgetSectionLabel(text: daysRemaining)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            WidgetSectionLabel(text: "Budget")
+        GeometryReader { geometry in
             if snapshot.budgetTotal > 0 {
-                Spacer(minLength: 0)
-                if isSmall {
-                    let smallRadius: CGFloat = 55
-                    let smallStroke: CGFloat = 10
-                    let innerSafeWidth = (smallRadius - smallStroke) * 2 - 14
-                    ZStack {
-                        SpendyBudgetArc(
-                            progress: snapshot.budgetProgress,
-                            radius: smallRadius,
-                            lineWidth: smallStroke,
-                            showsPercentage: false
-                        )
-                        balance
-                            .frame(width: innerSafeWidth)
-                            .multilineTextAlignment(.center)
-                            .offset(y: 4)
+                switch resolvedFamily {
+                case .systemSmall:
+                    let side = min(geometry.size.width, geometry.size.height)
+                    gauge(side: side, showsTitle: true)
+                        .overlay(alignment: .bottom) {
+                            WidgetSectionLabel(text: daysRemaining)
+                                .padding(.bottom, 2)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .systemLarge:
+                    VStack(spacing: 8) {
+                        HStack {
+                            Text("Budget").font(.subheadline.weight(.semibold))
+                            Spacer(minLength: 8)
+                            WidgetSectionLabel(text: daysRemaining)
+                        }
+                        .foregroundStyle(SpendyWidgetPalette.text)
+                        Spacer(minLength: 0)
+                        gauge(side: max(1, min(geometry.size.width, geometry.size.height - 64)))
+                        Spacer(minLength: 0)
+                        HStack {
+                            WidgetSectionLabel(text: "\(snapshot.budgetProgress.formatted(.percent.precision(.fractionLength(0)))) used")
+                            Spacer(minLength: 8)
+                            WidgetSectionLabel(text: "of \(SpendyWidgetFormat.compactAmount(snapshot.budgetTotal, symbol: snapshot.currencySymbol))")
+                        }
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 98, alignment: .top)
-                } else {
-                    HStack(spacing: 16) {
-                        balance.frame(maxWidth: .infinity, alignment: .leading)
-                        SpendyBudgetArc(progress: snapshot.budgetProgress, radius: 39, lineWidth: 8)
+                default:
+                    HStack(spacing: resolvedFamily == .systemExtraLarge ? 28 : 16) {
+                        gauge(side: min(geometry.size.height, geometry.size.width * 0.48))
+                        summary(expanded: resolvedFamily == .systemExtraLarge)
                     }
-                }
-                Spacer(minLength: 0)
-                HStack {
-                    WidgetSectionLabel(text: "\(snapshot.daysLeft) \(snapshot.daysLeft == 1 ? "day" : "days") left")
-                    if !isSmall {
-                        Spacer(minLength: 4)
-                        WidgetSectionLabel(text: "of \(SpendyWidgetFormat.compactAmount(snapshot.budgetTotal, symbol: snapshot.currencySymbol))")
-                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
-                Spacer(minLength: 8)
-                Image(systemName: "circle.dashed")
-                    .font(.system(size: 28))
-                    .foregroundStyle(SpendyWidgetPalette.secondary)
-                    .accessibilityHidden(true)
-                Text("Set a budget")
-                    .font(.headline)
-                    .foregroundStyle(SpendyWidgetPalette.text)
-                    .padding(.top, 8)
-                WidgetSectionLabel(text: "Tap to get started")
-                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 8) {
+                    WidgetSectionLabel(text: "Budget")
+                    Spacer(minLength: 0)
+                    Image(systemName: "circle.dashed")
+                        .font(.system(size: 28))
+                        .foregroundStyle(SpendyWidgetPalette.secondary)
+                        .accessibilityHidden(true)
+                    Text("Set a budget")
+                        .font(.headline)
+                        .foregroundStyle(SpendyWidgetPalette.text)
+                    WidgetSectionLabel(text: "Tap to get started")
+                    Spacer(minLength: 0)
+                }
             }
         }
-        .spendyWidgetChrome(transparent: glassPreview)
+        .padding(isSmall ? 10 : 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .containerBackground(for: .widget) {
+            if !glassPreview { SpendyWidgetPalette.canvas }
+        }
         .widgetURL(URL(string: "spendy://budget"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(snapshot.budgetTotal > 0
@@ -601,29 +668,29 @@ struct SpendyMediumCategoriesWidgetView: View {
                 if (previewFamily ?? family) == .systemLarge || (previewFamily ?? family) == .systemExtraLarge {
                     SpendyCategoryRanking(snapshot: snapshot)
                 } else {
-                    HStack(alignment: .top, spacing: 12) {
+                    VStack(spacing: 8) {
                         ForEach(snapshot.topCategories.prefix(3)) { category in
-                            VStack(spacing: 6) {
+                            HStack(spacing: 10) {
                                 WidgetCategoryBadge(
                                     symbol: category.sfSymbol,
                                     colorHex: category.colorHex,
                                     name: category.name,
-                                    size: 36
+                                    size: 28
                                 )
-
                                 Text(category.name)
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(SpendyWidgetPalette.secondary)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(SpendyWidgetPalette.text)
                                     .lineLimit(1)
-
+                                Spacer(minLength: 6)
                                 Text(SpendyWidgetFormat.compactAmount(category.amount, symbol: snapshot.currencySymbol))
-                                    .font(.system(size: 12, weight: .bold, design: .default))
+                                    .font(.system(size: 14, weight: .bold))
                                     .monospacedDigit()
                                     .foregroundStyle(SpendyWidgetPalette.text)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.7)
+                                    .layoutPriority(1)
                             }
-                            .frame(maxWidth: .infinity)
+                            .frame(height: 28)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("\(category.name), \(SpendyWidgetFormat.amount(category.amount, symbol: snapshot.currencySymbol))")
                         }
@@ -645,75 +712,85 @@ struct SpendyMonthlyBriefColumn: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetSectionLabel(text: "Monthly brief")
-            SpendyWidgetAmount(amount: snapshot.monthTotal, symbol: snapshot.currencySymbol, size: 36)
-                .padding(.top, 7)
+            WidgetSectionLabel(text: "This month")
+            SpendyWidgetAmount(amount: snapshot.monthTotal, symbol: snapshot.currencySymbol, size: 40)
+                .padding(.top, 5)
             WidgetComparisonLine(snapshot: snapshot)
                 .padding(.top, 3)
 
-            Rectangle().fill(SpendyWidgetPalette.line).frame(height: 1)
-                .padding(.vertical, 13)
+            Spacer(minLength: 12)
 
             HStack {
                 WidgetSectionLabel(text: "Last 7 days")
                 Spacer(minLength: 6)
                 Text(SpendyWidgetFormat.compactAmount(weekTotal, symbol: snapshot.currencySymbol))
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(SpendyWidgetPalette.text)
+            }
+            SpendyWeekBars(days: snapshot.weeklySpending, accentHex: "", height: 68)
+                .padding(.top, 8)
+
+            Spacer(minLength: 12)
+
+            HStack(alignment: .top, spacing: 10) {
+                topCategorySummary
+                budgetSummary
+            }
+        }
+    }
+
+    private var topCategorySummary: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            WidgetSectionLabel(text: "Top category")
+            if let top = snapshot.topCategories.first {
+                let share = snapshot.monthTotal > 0 ? top.amount / snapshot.monthTotal : 0
+                HStack(spacing: 8) {
+                    WidgetCategoryBadge(symbol: top.sfSymbol, colorHex: top.colorHex,
+                        name: top.name, size: 34)
+                    Text(top.name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(SpendyWidgetPalette.text)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                let shareLabel = share.formatted(.percent.precision(.fractionLength(0)))
+                HStack(spacing: 8) {
+                    WidgetBudgetRail(progress: share)
+                    WidgetSectionLabel(text: shareLabel)
+                        .accessibilityLabel("\(shareLabel) of spending")
+                }
+                .padding(.top, 2)
+            } else {
+                Text("No expenses yet")
+                    .font(.system(size: 12))
                     .foregroundStyle(SpendyWidgetPalette.secondary)
             }
-            SpendyWeekBars(days: snapshot.weeklySpending, accentHex: "", height: 62)
-                .padding(.top, 9)
-
-            Rectangle().fill(SpendyWidgetPalette.line).frame(height: 1)
-                .padding(.vertical, 13)
-
-            HStack(alignment: .top, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    WidgetSectionLabel(text: "Top category")
-                    if let top = snapshot.topCategories.first {
-                        HStack(spacing: 8) {
-                            WidgetCategoryBadge(
-                                symbol: top.sfSymbol,
-                                colorHex: top.colorHex,
-                                name: top.name,
-                                size: 32
-                            )
-                            Text(top.name)
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(SpendyWidgetPalette.text)
-                                .lineLimit(1)
-                        }
-                        Text("\(Int((top.amount / max(snapshot.monthTotal, 1) * 100).rounded()))% of spending")
-                            .font(.system(size: 11))
-                            .foregroundStyle(SpendyWidgetPalette.secondary)
-                    } else {
-                        Text("No expenses yet")
-                            .font(.system(size: 12))
-                            .foregroundStyle(SpendyWidgetPalette.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Rectangle().fill(SpendyWidgetPalette.line).frame(width: 1, height: 49)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    WidgetSectionLabel(text: "Budget room")
-                    if snapshot.budgetTotal > 0 {
-                        Text(SpendyWidgetFormat.compactAmount(snapshot.budgetOverage > 0 ? snapshot.budgetOverage : snapshot.remainingBudget, symbol: snapshot.currencySymbol))
-                            .font(.system(size: 18, weight: .semibold, design: .default))
-                            .foregroundStyle(SpendyWidgetPalette.text)
-                            .lineLimit(1).minimumScaleFactor(0.65)
-                        WidgetSectionLabel(text: snapshot.budgetOverage > 0 ? "over budget" : "left to spend")
-                    } else {
-                        Text("Not set")
-                            .font(.system(size: 12))
-                            .foregroundStyle(SpendyWidgetPalette.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            Spacer(minLength: 0)
         }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 94, alignment: .topLeading)
+        .background(SpendyWidgetPalette.fill, in: .rect(cornerRadius: 14))
+    }
+
+    private var budgetSummary: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            WidgetSectionLabel(text: "Budget room")
+            if snapshot.budgetTotal > 0 {
+                SpendyWidgetAmount(
+                    amount: snapshot.budgetOverage > 0 ? snapshot.budgetOverage : snapshot.remainingBudget,
+                    symbol: snapshot.currencySymbol,
+                    size: 22
+                )
+                WidgetSectionLabel(text: snapshot.budgetOverage > 0 ? "over budget" : "left to spend")
+            } else {
+                Text("Not set")
+                    .font(.system(size: 12))
+                    .foregroundStyle(SpendyWidgetPalette.secondary)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 94, alignment: .topLeading)
+        .background(SpendyWidgetPalette.fill, in: .rect(cornerRadius: 14))
     }
 }
 

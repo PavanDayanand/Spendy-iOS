@@ -19,9 +19,9 @@ struct UncategorizedStackSection: View {
     var onExpandContainer: (() -> Void)? = nil
     var onInspect: (Transaction) -> Void
 
-    private let stackStepY: CGFloat = 7
-    private let stackScaleStep: CGFloat = 0.042
-    private let rowHeight: CGFloat = 60
+    private let stackStepY: CGFloat = 6
+    private let stackScaleStep: CGFloat = 0.032
+    private let rowHeight: CGFloat = 68
 
     private var visiblePeekCount: Int {
         min(max(0, transactions.count - 1), 2)
@@ -70,8 +70,8 @@ struct UncategorizedStackSection: View {
     // MARK: - Single Uncategorized Item (1 compact row -> TransactionDetailSheet)
     private func singleRowCard(_ tx: Transaction) -> some View {
         reviewRowButton(tx, showsNeedsCategoryHint: true)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
             .background(deckSurface(depth: 0))
     }
 
@@ -83,9 +83,9 @@ struct UncategorizedStackSection: View {
                 toggleExpanded()
             } label: {
                 summaryHeaderContent
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 14)
                     .padding(.vertical, 9)
-                    .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
                     .background(deckSurface(depth: 0))
                     .contentShape(Rectangle())
             }
@@ -106,7 +106,7 @@ struct UncategorizedStackSection: View {
                     let collapsedOpacity: Double = isPeekCard ? (index == 0 ? 0.90 : 0.72) : 0.0
 
                     reviewRowButton(tx, showsNeedsCategoryHint: false)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 14)
                         .frame(maxWidth: .infinity)
                         .frame(height: rowHeight)
                         .background(deckSurface(depth: isExpanded ? 0 : min(index + 1, 2)))
@@ -136,7 +136,7 @@ struct UncategorizedStackSection: View {
     }
 
     private var summaryHeaderContent: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             questionBadge(prominent: true)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -182,7 +182,7 @@ struct UncategorizedStackSection: View {
             HapticsManager.shared.trigger(.light)
             onInspect(tx)
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 questionBadge(prominent: false)
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -204,19 +204,19 @@ struct UncategorizedStackSection: View {
                         .spendyRowAmount()
                         .foregroundStyle(tx.type == .income ? SpendyColors.incomeGreen : SpendyColors.textPrimary)
 
-                    HStack(spacing: 3) {
-                        Text(tx.date.formattedRelative)
-                            .font(.caption)
-                            .foregroundStyle(SpendyColors.textSecondary)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(SpendyColors.textTertiary)
-                    }
+                    Text(tx.date.formattedRelative)
+                        .font(.caption)
+                        .foregroundStyle(SpendyColors.textSecondary)
                 }
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(SpendyColors.textTertiary)
+                    .accessibilityHidden(true)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -282,7 +282,7 @@ struct UncategorizedStackSection: View {
 
     private func questionBadgeFill(prominent: Bool) -> Color {
         if colorScheme == .dark {
-            return prominent ? Color.white.opacity(0.14) : Color.white.opacity(0.09)
+            return prominent ? Color.white.opacity(0.10) : Color.white.opacity(0.06)
         }
         return prominent ? Color.black.opacity(0.08) : Color.black.opacity(0.05)
     }
@@ -291,9 +291,9 @@ struct UncategorizedStackSection: View {
         let fill: Color
         if colorScheme == .dark {
             switch depth {
-            case 0: fill = Color(white: 44.0 / 255.0)
-            case 1: fill = Color(white: 36.0 / 255.0)
-            default: fill = Color(white: 29.0 / 255.0)
+            case 0: fill = Color(white: 28.0 / 255.0)
+            case 1: fill = Color(white: 24.0 / 255.0)
+            default: fill = Color(white: 20.0 / 255.0)
             }
         } else {
             switch depth {
@@ -304,17 +304,17 @@ struct UncategorizedStackSection: View {
         }
 
         let topRimOpacity = colorScheme == .dark
-            ? (depth == 0 ? 0.17 : (depth == 1 ? 0.10 : 0.06))
+            ? (depth == 0 ? 0.12 : (depth == 1 ? 0.08 : 0.05))
             : (depth == 0 ? 0.07 : 0.05)
         let bottomRimOpacity = colorScheme == .dark ? 0.04 : 0.09
         let shadowOpacity = colorScheme == .dark
-            ? (depth == 0 ? 0.34 : (depth == 1 ? 0.22 : 0.14))
+            ? (depth == 0 ? 0.20 : (depth == 1 ? 0.14 : 0.09))
             : (depth == 0 ? 0.08 : (depth == 1 ? 0.05 : 0.03))
 
-        return RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return RoundedRectangle(cornerRadius: 20, style: .continuous)
             .fill(fill)
             .overlay {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .stroke(
                         LinearGradient(
                             colors: [
@@ -324,12 +324,12 @@ struct UncategorizedStackSection: View {
                             startPoint: .top,
                             endPoint: .bottom
                         ),
-                        lineWidth: 0.75
+                        lineWidth: 0.6
                     )
             }
             .shadow(
                 color: Color.black.opacity(shadowOpacity),
-                radius: depth == 0 ? 8 : 4,
+                radius: depth == 0 ? 6 : 3,
                 x: 0,
                 y: depth == 0 ? 3 : 2
             )

@@ -172,7 +172,14 @@ struct EditProfileSheet: View {
             SpendyCreateFormCard(fillColor: SpendyColors.settingsCardBackground) {
                 Button { showCurrencyPicker = true } label: {
                     SpendyCreateFormRow {
-                        Label("App currency", systemImage: "coloncurrencysign")
+                        Label {
+                            Text("App currency")
+                        } icon: {
+                            Text(CurrencyInfo.symbol(for: currencyCode.isEmpty ? store.currencyCode : currencyCode))
+                                .font(.body.weight(.semibold))
+                                .frame(width: 20)
+                                .accessibilityHidden(true)
+                        }
                     } trailing: {
                         HStack(spacing: 8) {
                             Text("\(currencyCode) \(currencySymbol)")

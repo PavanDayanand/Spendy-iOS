@@ -78,55 +78,6 @@ enum AmountRulerStep: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-// MARK: - Amount Input Mode Switcher
-
-struct AmountInputModeSwitcher: View {
-    @Binding var selection: AmountInputMode
-    @Namespace private var switchNamespace
-    
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(AmountInputMode.allCases) { mode in
-                let isSelected = selection == mode
-                
-                Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-                        selection = mode
-                    }
-                    HapticsManager.shared.trigger(.selection)
-                } label: {
-                    Image(systemName: mode.icon)
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(isSelected ? Color.black : Color.white.opacity(0.70))
-                        .frame(width: 36, height: 36)
-                        .background {
-                            if isSelected {
-                                Capsule(style: .continuous)
-                                    .fill(Color.white)
-                                    .matchedGeometryEffect(id: "amountInputModeHighlight", in: switchNamespace)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(mode.accessibilityLabel)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .padding(4)
-        .frame(height: 44)
-        .background {
-            Capsule(style: .continuous)
-                .fill(Color(hex: "#1C1C1E"))
-                .overlay {
-                    Capsule(style: .continuous)
-                        .stroke(Color.white.opacity(0.04), lineWidth: 0.8)
-                }
-        }
-        .accessibilityElement(children: .contain)
-    }
-}
-
 // MARK: - Sliding Money Ruler
 
 struct SpendyAmountRuler: View {

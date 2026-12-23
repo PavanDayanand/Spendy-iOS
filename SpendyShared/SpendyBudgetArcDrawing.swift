@@ -1,11 +1,16 @@
 import SwiftUI
 
 /// Shared 280-degree arc used by the budget screen and Home Screen widgets.
-struct SpendyBudgetArcDrawing: View {
-    let progress: Double?
+struct SpendyBudgetArcDrawing: View, Animatable {
+    var progress: Double?
     var lineWidth: CGFloat = 24
     let tint: Color
     let track: Color
+
+    var animatableData: Double {
+        get { progress ?? 0 }
+        set { progress = newValue }
+    }
 
     private let sweep = 280.0 / 360.0
     private var fraction: Double { min(max(progress ?? 0, 0), 1) }

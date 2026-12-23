@@ -136,45 +136,6 @@ struct SpendyGlyph: View {
     }
 }
 
-/// 14pt account/category chip used under row titles. Same paint as the badges.
-struct SpendyMiniColorChip: View {
-    var sfSymbol: String
-    var color: Color
-    var size: CGFloat = 14
-    var isCircle: Bool = false
-    var monogramName: String = ""
-    
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.isMonoIconMode) private var isMonoMode
-    
-    private var isEffectivelyMono: Bool {
-        isMonoMode || SpendyColors.isMonoMode
-    }
-    
-    var body: some View {
-        let paint = SpendyIconPaint.resolve(
-            color,
-            scheme: colorScheme,
-            mono: isEffectivelyMono,
-            prominent: false
-        )
-        
-        let radius = isCircle ? size / 2 : size * 0.25
-        ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(paint.fill)
-            SpendyGlyph(
-                symbol: sfSymbol,
-                name: monogramName,
-                font: .system(size: size * 0.57, weight: .bold)
-            )
-            .foregroundStyle(paint.glyph)
-        }
-        .frame(width: size, height: size)
-        .shadow(color: paint.fill.opacity(isEffectivelyMono ? 0 : 0.32), radius: 1, y: 0)
-    }
-}
-
 struct SpendyIconBadge: View {
     enum Style: Equatable {
         case circle

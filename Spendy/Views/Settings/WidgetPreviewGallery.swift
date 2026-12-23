@@ -10,6 +10,7 @@ struct WidgetPreviewGallery: View {
     enum Family: String, CaseIterable, Identifiable {
         case small = "Small"
         case medium = "Medium"
+        case extraLarge = "XL"
 
         var id: Self { self }
     }
@@ -35,6 +36,8 @@ struct WidgetPreviewGallery: View {
                     smallWidgets
                 case .medium:
                     mediumWidgets
+                case .extraLarge:
+                    expandedWidgets(family: .systemExtraLarge)
                 }
             }
             .id(selectedFamily)
@@ -49,6 +52,17 @@ struct WidgetPreviewGallery: View {
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.18) : AppMotion.fluidSpring, value: selectedFamily)
         .sensoryFeedback(.selection, trigger: selectedFamily)
+    }
+
+    private func expandedWidgets(family: WidgetFamily) -> some View {
+        VStack(spacing: 16) {
+            WidgetPreviewCard(title: "Overview", family: family) {
+                SpendyLargeOverviewWidgetView(snapshot: snapshot, previewFamily: family)
+            }
+            WidgetPreviewCard(title: "Spending pulse", family: family) {
+                SpendyWeekWidgetView(snapshot: snapshot, previewFamily: family)
+            }
+        }
     }
 
     private var smallWidgets: some View {
@@ -92,10 +106,6 @@ struct WidgetPreviewGallery: View {
                 SpendySubscriptionsWidgetView(snapshot: snapshot, previewFamily: .systemMedium)
             }
 
-            WidgetPreviewCard(title: "Budget", family: .systemMedium) {
-                SpendyBudgetWidgetView(snapshot: snapshot, previewFamily: .systemMedium)
-            }
-
             WidgetPreviewCard(title: "Where it went", family: .systemMedium) {
                 SpendyMediumCategoriesWidgetView(snapshot: snapshot)
             }
@@ -115,6 +125,7 @@ private struct WidgetPreviewCard<Content: View>: View {
     private var designSize: CGSize {
         switch family {
         case .systemMedium: CGSize(width: 338, height: 158)
+        case .systemExtraLarge: CGSize(width: 720, height: 354)
         default: CGSize(width: 158, height: 158)
         }
     }

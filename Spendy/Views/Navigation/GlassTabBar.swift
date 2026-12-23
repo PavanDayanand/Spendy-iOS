@@ -248,7 +248,6 @@ struct HeroSpendLiquidGlassModifier: ViewModifier {
                         .fill(tint)
                         .glassEffect(.regular.interactive().tint(tint), in: .capsule)
                 }
-                .shadow(color: tint.opacity(0.35), radius: 12, x: 0, y: 5)
         } else {
             content
                 .background(
@@ -259,7 +258,6 @@ struct HeroSpendLiquidGlassModifier: ViewModifier {
                     ),
                     in: Capsule()
                 )
-                .shadow(color: tint.opacity(0.35), radius: 12, x: 0, y: 5)
         }
     }
 }

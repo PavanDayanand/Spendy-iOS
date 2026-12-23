@@ -80,32 +80,16 @@ struct HomeActivityDrawer<Content: View>: View {
     }
 
     private var bottomSheetFade: some View {
-        ZStack {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .mask {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.0),
-                            .init(color: .black.opacity(0.65), location: 0.48),
-                            .init(color: .black, location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-
-            LinearGradient(
-                stops: [
-                    .init(color: SpendyColors.recentActivityBackground.opacity(0.0), location: 0.0),
-                    .init(color: SpendyColors.recentActivityBackground.opacity(0.55), location: 0.45),
-                    .init(color: SpendyColors.recentActivityBackground.opacity(0.92), location: 0.78),
-                    .init(color: SpendyColors.recentActivityBackground, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
+        LinearGradient(
+            stops: [
+                .init(color: SpendyColors.recentActivityBackground.opacity(0.0), location: 0.0),
+                .init(color: SpendyColors.recentActivityBackground.opacity(0.55), location: 0.45),
+                .init(color: SpendyColors.recentActivityBackground.opacity(0.92), location: 0.78),
+                .init(color: SpendyColors.recentActivityBackground, location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 
     private func resistance(_ distance: CGFloat) -> CGFloat {

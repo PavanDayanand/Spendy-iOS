@@ -15,7 +15,7 @@ struct SpendyWeekWidget: Widget {
         }
         .configurationDisplayName("Spending Pulse")
         .description("See your spending over the last seven days.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemExtraLarge])
         .contentMarginsDisabled()
     }
 }

@@ -1094,21 +1094,20 @@ struct SpendySlideToTransfer: View {
                     Spacer()
                 }
                 
-                // 3. Circular Liquid Glass Knob
+                // 3. White transfer thumb
                 ZStack {
                     Circle()
-                        .fill(SpendyColors.elevatedControlFill)
+                        .fill(Color.white)
                         .overlay {
                             Circle()
-                                .stroke(SpendyColors.separator, lineWidth: 1.2)
+                                .stroke(Color.black.opacity(0.08), lineWidth: 1.2)
                         }
-                        .nativeLiquidGlassCircle(isInteractive: true, tint: isEnabled ? Color.white.opacity(0.16) : nil)
                         .shadow(color: Color.black.opacity(0.4), radius: 6, y: 2)
                     
                     // Knob Icon
                     Image(systemName: isCompleted ? "checkmark" : "arrow.right")
                         .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(isEnabled ? SpendyColors.elevatedControlForeground : SpendyColors.textTertiary)
+                        .foregroundStyle(Color.black.opacity(isEnabled ? 1 : 0.4))
                         .rotationEffect(.degrees(isCompleted ? 0 : (progress * 45)))
                 }
                 .frame(width: knobSize, height: knobSize)

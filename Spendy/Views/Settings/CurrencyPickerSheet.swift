@@ -407,18 +407,14 @@ struct CurrencyPickerSheet: View {
             dismiss()
         } label: {
             HStack(spacing: 14) {
-                Text(currency.symbol)
-                    .font(.body.weight(.medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .padding(5)
+                Text(currency.flag)
+                    .font(.system(size: 28))
                     .frame(width: 38, height: 38)
-                    .background(Color.primary.opacity(0.06), in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(currency.name).font(.subheadline.weight(.medium))
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(currency.code).font(.caption)
+                    Text("\(currency.code) · \(currency.symbol)").font(.caption)
                         .foregroundStyle(SpendyColors.textSecondary)
                 }
                 Spacer(minLength: 8)

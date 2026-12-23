@@ -535,26 +535,6 @@ struct SpendyGlassEffectContainer<Content: View>: View {
     }
 }
 
-// MARK: - Glass Button Group (Fluid Liquid Cluster)
-struct GlassButtonGroup<Content: View>: View {
-    var spacing: CGFloat = AppSpacing.sm
-    @ViewBuilder var content: () -> Content
-    
-    var body: some View {
-        if #available(iOS 26, *) {
-            GlassEffectContainer(spacing: spacing) {
-                HStack(spacing: spacing) {
-                    content()
-                }
-            }
-        } else {
-            HStack(spacing: spacing) {
-                content()
-            }
-        }
-    }
-}
-
 // MARK: - Optional Matched Geometry Extension
 private struct OptionalMatchedGeometryModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -424,36 +424,33 @@ struct DashboardView: View {
         return txs.sorted(by: { $0.date > $1.date })
     }
     
-    private var uncategorizedDisplayedTransactions: [Transaction] {
-        guard drawerFilterCategoryId == nil else { return [] }
-        return displayedTransactions.filter { store.isUncategorized($0) }
-    }
-
-    // MARK: - Date Grouped Tuples: (DateTitle, GroupNetTotal, [Transaction])
-    private var drawerGroupedTransactions: [(String, Double, [Transaction])] {
+    // MARK: - Activity grouped by calendar day
+    private func drawerGroupedTransactions(_ transactions: [Transaction]) -> [(Date, String, Double, [Transaction])] {
         let calendar = Calendar.current
-        var groups: [String: [Transaction]] = [:]
-        var order: [String] = []
-        let uncategorizedIDs = Set(uncategorizedDisplayedTransactions.map(\.id))
+        let currentYear = calendar.component(.year, from: Date())
+        var groups: [Date: [Transaction]] = [:]
+        var order: [Date] = []
 
-        for tx in displayedTransactions where !uncategorizedIDs.contains(tx.id) {
-            let key: String
-            if calendar.isDateInToday(tx.date) {
-                key = "Today"
-            } else if calendar.isDateInYesterday(tx.date) {
-                key = "Yesterday"
-            } else {
-                key = SpendyDateFormatterCache.dayMonth.string(from: tx.date)
+        for tx in transactions {
+            let day = calendar.startOfDay(for: tx.date)
+            if groups[day] == nil {
+                order.append(day)
             }
-            
-            if groups[key] == nil {
-                order.append(key)
-            }
-            groups[key, default: []].append(tx)
+            groups[day, default: []].append(tx)
         }
-        
-        return order.map { key in
-            let txs = groups[key] ?? []
+
+        return order.map { day in
+            let title: String
+            if calendar.isDateInToday(day) {
+                title = "Today"
+            } else if calendar.isDateInYesterday(day) {
+                title = "Yesterday"
+            } else if calendar.component(.year, from: day) == currentYear {
+                title = SpendyDateFormatterCache.dayMonth.string(from: day)
+            } else {
+                title = SpendyDateFormatterCache.dayMonthYear.string(from: day)
+            }
+            let txs = groups[day] ?? []
             let netTotal = txs.reduce(0.0) { sum, tx in
                 switch tx.type {
                 case .expense: return sum - tx.amount
@@ -461,10 +458,10 @@ struct DashboardView: View {
                 case .transfer: return sum
                 }
             }
-            return (key, netTotal, txs)
+            return (day, title, netTotal, txs)
         }
     }
-    
+
     private func formattedGroupNetTotal(_ net: Double) -> String {
         if hideBalance { return "••••" }
         let sym = store.currencySymbol
@@ -884,14 +881,16 @@ struct DashboardView: View {
     private func recentTransactionsDrawer(totalHeight: CGFloat, topInset: CGFloat, bottomInset: CGFloat, isInline: Bool = false) -> some View {
         let activityExpanded = isInline || isSheetExpanded
         let transactions = displayedTransactions
-        let uncategorized = uncategorizedDisplayedTransactions
+        let uncategorized = drawerFilterCategoryId == nil
+            ? transactions.filter { store.isUncategorized($0) }
+            : []
         let uncategorizedIDs = Set(uncategorized.map(\.id))
         let regularTransactions = transactions.filter { !uncategorizedIDs.contains($0.id) }
         let restingLimit = uncategorized.isEmpty ? 3 : 2
         let recentIDs = Set(regularTransactions.prefix(restingLimit).map(\.id))
-        let groups = drawerGroupedTransactions.compactMap { title, net, transactions -> (String, Double, [Transaction])? in
+        let groups = drawerGroupedTransactions(regularTransactions).compactMap { day, title, net, transactions -> (Date, String, Double, [Transaction])? in
             let visible = activityExpanded ? transactions : transactions.filter { recentIDs.contains($0.id) }
-            return visible.isEmpty ? nil : (title, net, visible)
+            return visible.isEmpty ? nil : (day, title, net, visible)
         }
         return HomeActivityDrawer(
             totalHeight: totalHeight, topInset: topInset, bottomInset: bottomInset, isInline: isInline,
@@ -989,7 +988,7 @@ struct DashboardView: View {
                                 .padding(.bottom, activityExpanded ? 8 : 4)
                             }
 
-                            ForEach(groups, id: \.0) { groupTitle, groupNet, txs in
+                            ForEach(groups, id: \.0) { _, groupTitle, groupNet, txs in
                                 VStack(alignment: .leading, spacing: 4 * expansion) {
                                     HStack(alignment: .firstTextBaseline) {
                                         Text(groupTitle.uppercased())

@@ -67,7 +67,7 @@ enum SpendyColors {
     static let recentActivityBackground = Color(uiColor: UIColor { traits in
         let highContrast = traits.accessibilityContrast == .high
         let white: CGFloat = traits.userInterfaceStyle == .dark
-            ? (highContrast ? 36.0 / 255.0 : 28.0 / 255.0)
+            ? (highContrast ? 31.0 / 255.0 : 23.0 / 255.0)
             : (highContrast ? 232.0 / 255.0 : 242.0 / 255.0)
         return UIColor(white: white, alpha: 1)
     })

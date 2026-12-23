@@ -32,7 +32,7 @@ struct BudgetGaugeView: View {
             .accessibilityElement(children: .combine)
 
             ZStack {
-                BudgetProgressArc(progress: target > 0 ? spent / target : nil, lineWidth: dynamicTypeSize.isAccessibilitySize ? 25 : 48)
+                BudgetProgressArc(progress: target > 0 ? spent / target : nil, lineWidth: dynamicTypeSize.isAccessibilitySize ? 25 : 48, animatesOnAppear: true)
                 if !dynamicTypeSize.isAccessibilitySize {
                     remainingAmount
                         .padding(.horizontal, 60)

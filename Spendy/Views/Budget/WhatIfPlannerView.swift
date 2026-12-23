@@ -26,7 +26,9 @@ struct WhatIfPlannerView: View {
                     .foregroundStyle(SpendyColors.textSecondary)
                 Spacer()
                 Text(customDailySpend.formattedCurrency(symbol: store.currencySymbol, decimals: 0))
-                    .spendyNumberFont(size: 17, weight: .bold, tracking: -0.5)
+                    .spendyNumberFont(size: 30, weight: .bold, tracking: -0.5)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(SpendyColors.textPrimary)
             }
             
@@ -85,45 +87,52 @@ private struct CustomSpendSlider: View {
     var body: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
-            let thumbSize: CGFloat = 26
-            let fraction = maxRange > 0 ? value / maxRange : 0
-            let thumbX = fraction * width
-            
-            VStack(alignment: .leading, spacing: 6) {
-                // Slider track and thumb
+            let thumbSize: CGFloat = 44
+            let travel = max(1, width - thumbSize)
+            let fraction = min(1, max(0, maxRange > 0 ? value / maxRange : 0))
+            let thumbX = CGFloat(fraction) * travel
+
+            VStack(alignment: .leading, spacing: 10) {
                 ZStack(alignment: .leading) {
-                    // Unfilled Background Track
                     Capsule()
-                        .fill(Color(uiColor: .dynamic(light: UIColor(white: 0.0, alpha: 0.06), dark: UIColor(white: 1.0, alpha: 0.12))))
-                        .frame(height: 5)
-                    
-                    // Active Filled Track
+                        .fill(SpendyColors.cardBackgroundSecondary)
                     Capsule()
-                        .fill(SpendyColors.textPrimary)
-                        .frame(width: max(0, thumbX), height: 5)
-                    
-                    // Thumb
+                        .fill(SpendyColors.textPrimary.opacity(0.08))
+                        .frame(width: thumbX + thumbSize)
+
+                    HStack {
+                        ForEach(0..<totalTicks, id: \.self) { index in
+                            Capsule()
+                                .fill(SpendyColors.textSecondary.opacity(0.45))
+                                .frame(width: 2, height: index.isMultiple(of: 2) ? 14 : 8)
+                            if index < totalTicks - 1 { Spacer(minLength: 0) }
+                        }
+                    }
+                    .padding(.horizontal, thumbSize / 2)
+                    .accessibilityHidden(true)
+
                     Circle()
-                        .fill(SpendyColors.primaryBlue) // Dynamic monochrome (white in dark, black in light)
+                        .fill(SpendyColors.elevatedControlFill)
+                        .overlay {
+                            HStack(spacing: 3) {
+                                Capsule().frame(width: 2, height: 12)
+                                Capsule().frame(width: 2, height: 12)
+                            }
+                            .foregroundStyle(SpendyColors.elevatedControlForeground.opacity(0.55))
+                        }
                         .frame(width: thumbSize, height: thumbSize)
-                        .shadow(color: Color.black.opacity(0.2), radius: 3, x: 0, y: 1.5)
-                        .offset(x: max(0, min(width - thumbSize, thumbX - thumbSize / 2)))
+                        .offset(x: thumbX)
                 }
-                .frame(height: thumbSize)
-                .contentShape(Rectangle())
+                .frame(height: 56)
+                .contentShape(Capsule())
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { gesture in
-                            let locationX = gesture.location.x
-                            let rawFraction = min(1.0, max(0.0, locationX / width))
+                            let rawFraction = min(1, max(0, (gesture.location.x - thumbSize / 2) / travel))
                             let rawValue = rawFraction * maxRange
-                            
-                            // Snapping to nearest 50
-                            let snappedValue = (rawValue / 50.0).rounded() * 50.0
-                            let finalValue = min(maxRange, max(0.0, snappedValue))
-                            
+                            let snappedValue = (rawValue / 50).rounded() * 50
+                            let finalValue = min(maxRange, max(0, snappedValue))
                             if finalValue != value {
-                                // Notched selection haptics
                                 let oldNotch = Int(round((value / maxRange) * Double(totalTicks - 1)))
                                 let newNotch = Int(round((finalValue / maxRange) * Double(totalTicks - 1)))
                                 if oldNotch != newNotch {
@@ -133,22 +142,7 @@ private struct CustomSpendSlider: View {
                             }
                         }
                 )
-                
-                // Tick Marks
-                ZStack(alignment: .leading) {
-                    ForEach(0..<totalTicks, id: \.self) { index in
-                        let tickFraction = Double(index) / Double(totalTicks - 1)
-                        let xOffset = tickFraction * (width - 1.5)
-                        
-                        Rectangle()
-                            .fill(SpendyColors.separator)
-                            .frame(width: 1.5, height: 5)
-                            .offset(x: xOffset)
-                    }
-                }
-                .frame(height: 5)
-                .padding(.top, 2)
-                
+
                 // Labels below ticks
                 HStack {
                     Text(0.0.formattedCurrency(symbol: currencySymbol, decimals: 0))
@@ -171,7 +165,7 @@ private struct CustomSpendSlider: View {
                 .padding(.top, 4)
             }
         }
-        .frame(height: 64)
+        .frame(height: 88)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Daily spend limit")
         .accessibilityValue("\(Int(value)) \(currencySymbol)")
