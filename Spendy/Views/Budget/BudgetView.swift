@@ -30,7 +30,10 @@ struct BudgetView: View {
         ZStack {
             SpendyColors.appBackground.ignoresSafeArea()
             
-            ZStack(alignment: .top) {
+            GeometryReader { geometry in
+                if hasActiveBudget && SpendyAdaptiveLayout.usesTabletPanes(in: geometry) {
+                    activeBudgetContent(in: geometry.size, usesPanes: true)
+                } else {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 20) {
                         if !hasActiveBudget {
@@ -38,11 +41,12 @@ struct BudgetView: View {
                             emptyStateView
                         } else {
                             // Active Budget Content
-                            activeBudgetContent
+                            activeBudgetContent(in: geometry.size)
                         }
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 36)
+                }
                 }
             }
         }
@@ -112,31 +116,31 @@ struct BudgetView: View {
     private var budgetPacingContext: String {
         let pace: String
         switch store.budgetPacingState {
-        case .onTrack: pace = "On track"
-        case .overPace(let difference): pace = "\(difference)% above pace"
-        case .underPace(let difference): pace = "\(difference)% below pace"
+        case .onTrack: pace = "Recorded spending is near the prorated limit"
+        case .overPace(let difference): pace = "Recorded spending is \(difference)% above the prorated limit"
+        case .underPace(let difference): pace = "Recorded spending is \(difference)% below the prorated limit"
         case .exceeded: pace = "Budget exceeded"
         }
         let days = store.budgetDaysLeft
         return "\(pace) · \(days) \(days == 1 ? "day" : "days") remaining"
     }
 
-    private var activeBudgetContent: some View {
-        VStack(spacing: 20) {
+    @ViewBuilder private func activeBudgetContent(in size: CGSize, usesPanes: Bool = false) -> some View {
             // Main Analytics-Style Circular Ring Budget Card
             let target = store.budgetTargetAmount(for: store.budget.period)
             let spent = store.budgetCycleExpenses
             
-            BudgetGaugeView(
+            let gauge = BudgetGaugeView(
                 spent: spent,
                 target: target,
                 currencySymbol: store.currencySymbol,
                 periodTitle: store.budget.period == .weekly ? "Weekly" : "Monthly",
-                dateRangeString: cycleDateRangeString
+                dateRangeString: cycleDateRangeString,
+                compact: size.height < 540
             )
             
             let usefulInsights = budgetInsightMoments.filter { !$0.isInsufficientData }
-            VStack(alignment: .leading, spacing: 8) {
+            let details = VStack(alignment: .leading, spacing: 8) {
                 if !usefulInsights.isEmpty {
                     SpendyInsightSummary(moments: usefulInsights) { destination in
                         if case .category(let id) = destination {
@@ -149,11 +153,44 @@ struct BudgetView: View {
                     .foregroundStyle(SpendyColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("budget-insight-context")
+                if !usesPanes {
+                    budgetSummaryRows(target: target, spent: spent)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            budgetSummaryRows(target: target, spent: spent)
+            if usesPanes {
+                SpendyScrollableColumns {
+                    gauge.frame(maxWidth: 440).frame(maxWidth: .infinity)
+                    budgetSummaryRows(target: target, spent: spent)
+                } secondary: {
+                    details
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Plan daily spending")
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        WhatIfPlannerView()
+                    }
+                    .padding(18)
+                }
+            } else {
+                VStack(spacing: 20) {
+                    if size.width >= 700 && size.height < 640 {
+                        HStack(alignment: .top, spacing: 24) {
+                            gauge.frame(maxWidth: 300)
+                            details
+                        }
+                    } else {
+                        gauge
+                        details
+                    }
+                    budgetPlanner
+                }
+            }
+    }
 
+    private var budgetPlanner: some View {
+        VStack(spacing: 20) {
             Button {
                 withAnimation(AppMotion.fluidSpring) {
                     isCalculatorExpanded.toggle()
@@ -192,9 +229,9 @@ struct BudgetView: View {
                     Text(isOverBudget ? "Over budget" : "Left this cycle")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(SpendyColors.textSecondary)
-                    Text("of \(target.formattedCurrency(symbol: store.currencySymbol, decimals: 0))")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(SpendyColors.textTertiary)
+                    Text("\(spent.formattedCurrency(symbol: store.currencySymbol, decimals: 0)) spent of \(target.formattedCurrency(symbol: store.currencySymbol, decimals: 0))")
+                        .font(.footnote)
+                        .foregroundStyle(SpendyColors.textSecondary)
                 }
                 Spacer(minLength: 8)
                 Text(remaining.formattedCurrency(symbol: store.currencySymbol, decimals: 0))

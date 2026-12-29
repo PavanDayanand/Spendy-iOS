@@ -26,20 +26,23 @@ struct AccountsView: View {
             (isSettingsPage ? SpendyColors.settingsBackground : SpendyColors.appBackground)
                 .ignoresSafeArea()
             
-            VStack(spacing: 0) {
-
+            GeometryReader { geometry in
+                if SpendyAdaptiveLayout.usesTabletPanes(in: geometry) {
+                    SpendyScrollableColumns {
+                        balanceSummary
+                    } secondary: {
+                        accountsList
+                    }
+                } else {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 20) {
-                        balanceAmount
-                        if store.insightsEnabled && !sortedAccounts.isEmpty {
-                            SpendyInsightSummary(moments: accountInsights)
-                                .padding(.horizontal, 4)
-                        }
+                        balanceSummary
                         accountsList
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 16)
                     .padding(.bottom, 40)
+                }
                 }
             }
         }
@@ -57,7 +60,7 @@ struct AccountsView: View {
             AddAccountSheet()
         }
         .sheet(item: $editingAccount) { acc in
-            AddAccountSheet(accountToEdit: acc)
+            AddAccountSheet(accountToEdit: acc, currentBalance: store.balance(for: acc.id))
         }
         .navigationDestination(item: $selectedAccountForAnalytics) { acc in
             AccountAnalyticsSheet(account: acc, isSettingsPage: isSettingsPage)
@@ -65,6 +68,14 @@ struct AccountsView: View {
     }
     
     // MARK: - Balance
+    @ViewBuilder private var balanceSummary: some View {
+        balanceAmount
+        if store.insightsEnabled && !sortedAccounts.isEmpty {
+            SpendyInsightSummary(moments: accountInsights)
+                .padding(.horizontal, 4)
+        }
+    }
+
     private var thisMonthFlow: (income: Double, expenses: Double) {
         let now = Date()
         let calendar = Calendar.current

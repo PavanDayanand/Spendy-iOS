@@ -150,21 +150,46 @@ struct AnalyticsView: View {
     }
     
     var body: some View {
+        GeometryReader { geometry in
         ZStack(alignment: .top) {
             SpendyColors.appBackground.ignoresSafeArea()
             
+            if SpendyAdaptiveLayout.usesTabletPanes(in: geometry) {
+                VStack(spacing: 0) {
+                    compactHeader
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 8)
+                    SpendyScrollableColumns(primaryFraction: 0.56, primaryScrollIdentifier: "analytics-scroll") {
+                        spendingRhythmCard.modifier(AnalyticsPanelStyle(verticalPadding: 4, horizontalPadding: 4))
+                        periodComparisonCard.modifier(AnalyticsPanelStyle(verticalPadding: 4, horizontalPadding: 4))
+                    } secondary: {
+                        if !spendingSnapshot.transactions.isEmpty {
+                            spendingMixSection.modifier(AnalyticsPanelStyle(verticalPadding: 12))
+                        }
+                        AnalyticsBudgetSummary { showBudgetHub = true }
+                            .modifier(AnalyticsPanelStyle(verticalPadding: 16))
+                    }
+                }
+            } else {
             ScrollView(showsIndicators: false) {
                 LazyVStack(spacing: 18, pinnedViews: [.sectionHeaders]) {
                     Section {
                         VStack(spacing: 16) {
-                            VStack(alignment: .leading, spacing: 16) {
-                                spendingRhythmCard
-                                if !spendingSnapshot.transactions.isEmpty {
-                                    Divider().padding(.horizontal, 12)
-                                    spendingMixSection.padding(.horizontal, 12)
+                            if geometry.size.width >= 800 && !dynamicTypeSize.isAccessibilitySize && !spendingSnapshot.transactions.isEmpty {
+                                HStack(alignment: .top, spacing: 16) {
+                                    spendingRhythmCard.frame(maxWidth: .infinity)
+                                    spendingMixSection.padding(.horizontal, 12).frame(maxWidth: .infinity)
                                 }
+                            } else {
+                                VStack(alignment: .leading, spacing: 16) {
+                                    spendingRhythmCard
+                                    if !spendingSnapshot.transactions.isEmpty {
+                                        Divider().padding(.horizontal, 12)
+                                        spendingMixSection.padding(.horizontal, 12)
+                                    }
+                                }
+                                .modifier(AnalyticsPanelStyle(verticalPadding: 4, horizontalPadding: 4))
                             }
-                            .modifier(AnalyticsPanelStyle(verticalPadding: 4, horizontalPadding: 4))
                             periodComparisonCard.modifier(AnalyticsPanelStyle(verticalPadding: 4, horizontalPadding: 4))
                             AnalyticsBudgetSummary { showBudgetHub = true }
                                 .modifier(AnalyticsPanelStyle(verticalPadding: 16))
@@ -184,6 +209,8 @@ struct AnalyticsView: View {
             }
             .accessibilityIdentifier("analytics-scroll")
             .scrollEdgeEffectStyle(.soft, for: .top)
+            }
+        }
         }
             .fullScreenCover(isPresented: $showAddTransaction) {
                 AddTransactionView()
@@ -518,7 +545,7 @@ struct AnalyticsView: View {
                         .chartXAxis {
                             AxisMarks { _ in
                                 AxisValueLabel()
-                                    .font(.caption2.weight(.medium))
+                                    .font(.caption.weight(.medium))
                                     .foregroundStyle(SpendyColors.textSecondary)
                             }
                         }
@@ -529,7 +556,7 @@ struct AnalyticsView: View {
                                 AxisValueLabel {
                                     if let amount = value.as(Double.self) {
                                         Text(formatAxisAmount(amount))
-                                            .font(.caption2)
+                                            .font(.caption)
                                             .foregroundStyle(SpendyColors.textSecondary)
                                     }
                                 }

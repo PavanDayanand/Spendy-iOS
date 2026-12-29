@@ -29,10 +29,10 @@ struct SpendyInsightSummary: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 if let label = moment.attentionLabel {
-                                    Text(label).font(.caption2.weight(.semibold)).foregroundStyle(SpendyColors.textSecondary)
+                                    Text(label).font(.caption.weight(.semibold)).foregroundStyle(SpendyColors.textSecondary)
                                 }
                                 ShinyHeadlineText(headline: moment.headline, emphasis: moment.emphasis,
-                                    font: .caption.weight(.semibold), emphasisFont: .caption.bold())
+                                    font: .subheadline.weight(.semibold), emphasisFont: .subheadline.bold())
                             }
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
@@ -153,7 +153,7 @@ struct SpendyInsightSummary: View {
             ShinyHeadlineText(headline: moment.headline, emphasis: moment.emphasis,
                               font: .subheadline.weight(.semibold), emphasisFont: .subheadline.bold())
             if let supporting = moment.supportingText {
-                InsightSupportingText(text: supporting, emphasis: moment.emphasis, font: .footnote)
+                InsightSupportingText(text: supporting, emphasis: moment.emphasis, font: .subheadline)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

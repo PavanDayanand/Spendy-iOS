@@ -43,7 +43,7 @@ struct AddTransactionView: View {
     @State private var type: TransactionType = .expense
     @State private var amountString: String = "0"
     
-    @State private var selectedCategoryId: String = "groceries"
+    @State private var selectedCategoryId: String = ""
     @State private var fromAccountId: String = "bank"
     @State private var toAccountId: String = "cash"
     @State private var note: String = ""
@@ -306,8 +306,8 @@ struct AddTransactionView: View {
             if !store.accounts.contains(where: { $0.id == toAccountId }) {
                 toAccountId = store.accounts.first(where: { $0.id != fromAccountId })?.id ?? toAccountId
             }
-            if !store.categories.contains(where: { $0.id == selectedCategoryId }) {
-                selectedCategoryId = availableCategories.first?.id ?? selectedCategoryId
+            if !store.categories.contains(where: { $0.id == selectedCategoryId && $0.type == type }) {
+                selectedCategoryId = ""
             }
             if store.accounts.count < 2 && type == .transfer {
                 type = .expense
@@ -347,8 +347,8 @@ struct AddTransactionView: View {
                 selection: $type,
                 availableTypes: availableTypes
             ) { newType in
-                if let first = store.categories.filter({ $0.type == newType }).first {
-                    selectedCategoryId = first.id
+                if !store.categories.contains(where: { $0.id == selectedCategoryId && $0.type == newType }) {
+                    selectedCategoryId = ""
                 }
             }
             
@@ -883,7 +883,7 @@ struct AddTransactionView: View {
         if let catId = result.suggestedCategoryId, store.categories.contains(where: { $0.id == catId && $0.type == type }) {
             selectedCategoryId = catId
         } else if !store.categories.contains(where: { $0.id == selectedCategoryId && $0.type == type }) {
-            selectedCategoryId = availableCategories.first?.id ?? selectedCategoryId
+            selectedCategoryId = ""
         }
         if let accId = result.suggestedAccountId, store.accounts.contains(where: { $0.id == accId }) {
             fromAccountId = accId

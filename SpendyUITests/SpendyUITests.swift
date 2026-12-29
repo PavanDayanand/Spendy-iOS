@@ -120,8 +120,8 @@ final class SpendyUITests: XCTestCase {
     @MainActor func testCreateCategoryFromTransactionPickerSelectsIt() {
         let app = launch()
         app.buttons["Add Transaction"].tap()
-        XCTAssertTrue(app.buttons["Groceries"].waitForExistence(timeout: 5))
-        app.buttons["Groceries"].tap()
+        XCTAssertTrue(app.buttons["Uncategorized"].waitForExistence(timeout: 5))
+        app.buttons["Uncategorized"].tap()
         XCTAssertTrue(app.buttons["Create category"].waitForExistence(timeout: 5))
         app.buttons["Create category"].tap()
         XCTAssertTrue(app.textFields["Category name"].waitForExistence(timeout: 5))
@@ -131,6 +131,9 @@ final class SpendyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Travel snacks"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.textFields["Category name"].exists)
         XCTAssertFalse(app.staticTexts["Select category"].exists)
+        app.buttons["Travel snacks"].tap()
+        app.buttons["clear-transaction-category"].tap()
+        XCTAssertTrue(app.buttons["Uncategorized"].waitForExistence(timeout: 5))
     }
 
     @MainActor func testInteractiveIntroDark() { verifyInteractiveIntro(light: false) }

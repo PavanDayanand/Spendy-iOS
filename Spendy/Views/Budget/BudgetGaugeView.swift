@@ -6,6 +6,7 @@ struct BudgetGaugeView: View {
     let currencySymbol: String
     var periodTitle: String = "Monthly"
     var dateRangeString: String = ""
+    var compact = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -32,14 +33,21 @@ struct BudgetGaugeView: View {
             .accessibilityElement(children: .combine)
 
             ZStack {
-                BudgetProgressArc(progress: target > 0 ? spent / target : nil, lineWidth: dynamicTypeSize.isAccessibilitySize ? 25 : 48, animatesOnAppear: true)
+                BudgetProgressArc(progress: target > 0 ? spent / target : nil, lineWidth: dynamicTypeSize.isAccessibilitySize || compact ? 24 : 48, animatesOnAppear: true)
+                    .accessibilityHidden(true)
                 if !dynamicTypeSize.isAccessibilitySize {
                     remainingAmount
-                        .padding(.horizontal, 60)
+                        .padding(.horizontal, compact ? 30 : 60)
                 }
             }
             .aspectRatio(1, contentMode: .fit)
-            .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? 160 : 440)
+            .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? 160 : compact ? 220 : 440)
+
+            if target > 0 {
+                Text("\((spent / target).formatted(.percent.precision(.fractionLength(0)))) spent")
+                    .font(.subheadline)
+                    .foregroundStyle(SpendyColors.textSecondary)
+            }
 
             if dynamicTypeSize.isAccessibilitySize {
                 remainingAmount

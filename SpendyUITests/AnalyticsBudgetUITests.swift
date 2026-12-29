@@ -91,7 +91,8 @@ final class AnalyticsBudgetUITests: XCTestCase {
             add(gauge)
         }
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        let returned = expectation(for: NSPredicate(format: "label == %@", "Analytics"), evaluatedWith: title)
+        let analyticsTitle = app.navigationBars["Analytics"].staticTexts["Analytics"].firstMatch
+        let returned = expectation(for: NSPredicate(format: "label == %@", "Analytics"), evaluatedWith: analyticsTitle)
         wait(for: [returned], timeout: 5)
         XCTAssertTrue(summary.isHittable)
     }

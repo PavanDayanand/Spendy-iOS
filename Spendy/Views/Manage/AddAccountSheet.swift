@@ -18,6 +18,7 @@ struct AddAccountSheet: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     var accountToEdit: Account? = nil
+    private let initialBalance: Double
     
     @State private var label: String = ""
     @State private var openingBalanceString: String = ""
@@ -40,7 +41,7 @@ struct AddAccountSheet: View {
         
         if let acc = accountToEdit {
             return label != acc.label ||
-                   openingBalanceDouble != acc.openingBalance ||
+                   openingBalanceDouble != initialBalance ||
                    selectedSymbol != acc.sfSymbol ||
                    selectedType != acc.type
         } else {
@@ -51,12 +52,13 @@ struct AddAccountSheet: View {
         }
     }
     
-    init(accountToEdit: Account? = nil) {
+    init(accountToEdit: Account? = nil, currentBalance: Double = 0) {
         self.accountToEdit = accountToEdit
+        initialBalance = (currentBalance * 100).rounded() / 100
         
         if let acc = accountToEdit {
             _label = State(initialValue: acc.label)
-            let formattedInit = acc.openingBalance.truncatingRemainder(dividingBy: 1) == 0 ? String(format: "%.0f", acc.openingBalance) : String(format: "%.2f", acc.openingBalance)
+            let formattedInit = String(format: "%.2f", initialBalance)
             _openingBalanceString = State(initialValue: formattedInit)
             _selectedSymbol = State(initialValue: acc.sfSymbol)
             _selectedType = State(initialValue: acc.type)
@@ -154,7 +156,7 @@ struct AddAccountSheet: View {
                             SpendyCreateFormDivider()
                             
                             SpendyCreateFormRow {
-                                Text("Balance")
+                                Text(isEditing ? "Current balance" : "Opening balance")
                                     .font(.system(size: 16, weight: .medium))
                                     .foregroundStyle(SpendyColors.textPrimary)
                             } trailing: {
@@ -164,7 +166,7 @@ struct AddAccountSheet: View {
                                         .keyboardType(.decimalPad)
                                         .multilineTextAlignment(.trailing)
                                         .focused($isBalanceFocused)
-                                        .accessibilityLabel("Balance")
+                                        .accessibilityLabel(isEditing ? "Current balance" : "Opening balance")
                                         .accessibilityIdentifier("account-balance-input")
                                         .fixedSize(horizontal: true, vertical: false)
                                 }
@@ -286,7 +288,9 @@ struct AddAccountSheet: View {
             updated.sfSymbol = selectedSymbol
             updated.type = selectedType
             store.updateAccount(updated)
-            store.updateAccountBalance(id: acc.id, newBalance: parsedBalance)
+            if parsedBalance != initialBalance {
+                store.updateAccountBalance(id: acc.id, newBalance: parsedBalance)
+            }
         } else {
             let newId = UUID().uuidString.lowercased()
             let finalLabel = trimmedLabel.isEmpty ? "New Account" : trimmedLabel

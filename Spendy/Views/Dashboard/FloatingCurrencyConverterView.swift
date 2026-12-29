@@ -56,26 +56,24 @@ struct FloatingCurrencyConverterView: View {
     @Namespace private var sheetNamespace
 
     var body: some View {
-        ZStack(alignment: .top) {
-
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 14) {
-                    Spacer().frame(height: 58)
-                    heroSection
-                    conversionCard
-                    rateFooter
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 14) {
+                heroSection
+                conversionCard
+                rateFooter
             }
-            .scrollDismissesKeyboard(.interactively)
-
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaBar(edge: .top, spacing: 0) {
             topActionBar
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
         }
-        .background(Color.clear)
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .modifier(SpendySheetAppearance())
         .presentationDetents([.height(420), .large])
         .presentationDragIndicator(.hidden)

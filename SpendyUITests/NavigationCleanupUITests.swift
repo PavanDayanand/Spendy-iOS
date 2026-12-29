@@ -29,8 +29,7 @@ final class NavigationCleanupUITests: XCTestCase {
 
     @MainActor func testBudgetNativeToolbarEditAndDeleteCancellation() {
         let app = launch(mode: "home-attention")
-        app.buttons["More actions"].tap()
-        button("Budget", in: app).tap()
+        button("home-budget", in: app).tap()
         expectHeader("Budget", in: app)
         XCTAssertFalse(actionSurface(app).exists, "System toolbar owns its glass surface")
         XCTAssertFalse(app.buttons["home-profile"].exists)

@@ -158,14 +158,22 @@ struct EditBudgetSheet: View {
     
     private var dockCard: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                SpendyBudgetPeriodToggle(selection: periodSelection)
-                
-                Spacer(minLength: 0)
-                
-                startDayMenu
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    SpendyBudgetPeriodToggle(selection: periodSelection)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    startDayMenu
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    SpendyBudgetPeriodToggle(selection: periodSelection)
+                    startDayMenu
+                }
             }
-            
+            .frame(maxWidth: .infinity, alignment: .leading)
+
             SpendyKeypad(
                 amountString: $amountString,
                 maxDigits: 8,
@@ -247,6 +255,7 @@ struct EditBudgetSheet: View {
             .nativeLiquidGlass(cornerRadius: 14, isInteractive: true)
         }
         .accessibilityLabel("Starts \(startDayLabel)")
+        .accessibilityIdentifier("budget-start-day")
     }
     
     private func handleSave() {

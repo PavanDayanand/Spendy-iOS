@@ -168,26 +168,29 @@ final class AdaptiveLayoutUITests: XCTestCase {
     }
 
     @MainActor func testWideHomeKeepsActivityAndSummaryInSeparatePanes() throws {
+        continueAfterFailure = false
         let app = launch()
         guard app.frame.width >= 600 else { throw XCTSkip("Run this check on a regular-width simulator.") }
-        defer { XCUIDevice.shared.orientation = .portrait }
+        let activity = app.scrollViews["homeActivityViewport"]
+        // On Duo the application frame can stay portrait while its inner display rotates.
+        let portrait: UIDeviceOrientation = activity.exists ? .landscapeLeft : .portrait
+        let landscape: UIDeviceOrientation = portrait == .portrait ? .landscapeLeft : .portrait
+        defer { XCUIDevice.shared.orientation = portrait }
+        XCUIDevice.shared.orientation = portrait
         let preview = app.descendants(matching: .any).matching(identifier: "home-activity-preview").firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         XCTAssertFalse(app.scrollViews["homeActivityViewport"].exists,
                        "Open portrait should have one continuous Home scroll, not nested half-height panes.")
         capture(app, "Open portrait continuous Home")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let landscape = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in app.frame.width > app.frame.height }, object: app)
-        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 8), .completed)
-        let activity = app.scrollViews["homeActivityViewport"]
+        XCUIDevice.shared.orientation = landscape
         let summary = app.scrollViews["home-spending-canvas"]
-        XCTAssertTrue(activity.waitForExistence(timeout: 5))
+        XCTAssertTrue(activity.waitForExistence(timeout: 8))
+        XCTAssertFalse(preview.exists)
         XCTAssertTrue(summary.exists)
         XCTAssertLessThanOrEqual(summary.frame.maxX, activity.frame.minX + 1)
         XCTAssertTrue(app.buttons["See all transactions"].isHittable)
         capture(app, "Open landscape adjacent Home panes")
-        XCUIDevice.shared.orientation = .portrait
+        XCUIDevice.shared.orientation = portrait
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
     }
 
@@ -238,7 +241,9 @@ final class AdaptiveLayoutUITests: XCTestCase {
         app.buttons["Add Account"].firstMatch.tap()
         verifyDraftField("Account name", in: app)
         closeDiscardingDraft(in: app)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let back = app.descendants(matching: .any).matching(identifier: "BackButton").firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Categories,")).firstMatch.tap()
         for (action, field) in [("Create a Category", "Category name"), ("Create a Folder", "Folder name")] {
             app.buttons["Add Options Menu"].tap()
@@ -278,6 +283,7 @@ final class AdaptiveLayoutUITests: XCTestCase {
 
     @MainActor func testReceiptCategorySearchAndReviewKeepControlsReachable() {
         continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchEnvironment["SPENDY_UI_TEST_MODE"] = "analytics"
         app.launchEnvironment["SPENDY_UI_TEST_RECEIPT_INTRO"] = "seen"
@@ -286,13 +292,19 @@ final class AdaptiveLayoutUITests: XCTestCase {
         app.launch()
         app.buttons["Add Transaction"].tap()
         app.buttons["Add receipt"].tap()
-        app.buttons["Paste image"].tap()
+        let paste = app.descendants(matching: .any).matching(identifier: "Paste image").firstMatch
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        paste.tap()
         let note = app.buttons["receipt-review-note"]
         XCTAssertTrue(note.waitForExistence(timeout: 20))
         app.buttons["receipt-review-category"].tap()
         let search = app.textFields["Search category"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
+        search.typeText("No matching fixture")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "category-picker-no-results")
+            .firstMatch.waitForExistence(timeout: 5))
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "No matching fixture".count))
         search.typeText("Groceries")
         let groceries = app.buttons["category-picker-groceries"]
         XCTAssertTrue(groceries.waitForExistence(timeout: 5))

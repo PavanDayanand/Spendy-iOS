@@ -14,7 +14,7 @@ import TipKit
 struct SubscriptionsView: View {
     @Environment(\.spendyTipsAllowed) private var tipsAllowed
     @Environment(ExpenseStore.self) private var store
-    @Environment(\.spendyUsesSystemNavigation) private var usesSystemNavigation
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var isPushed: Bool = false
@@ -160,26 +160,44 @@ struct SubscriptionsView: View {
         return ZStack {
             SpendyColors.appBackground.ignoresSafeArea()
 
-            ZStack(alignment: .top) {
+            GeometryReader { geometry in
+                if SpendyAdaptiveLayout.usesTabletPanes(in: geometry) {
+                    SpendyScrollableColumns {
+                        summaryCard(snapshot: snapshot, showsBackground: false)
+                        HStack(spacing: 12) {
+                            subscriptionMetric("Active", value: "\(snapshot.activeCount)")
+                            subscriptionMetric("Annual", value: snapshot.totalAnnual.formattedCurrency(symbol: store.currencySymbol, decimals: 0))
+                        }
+                        if !snapshot.cancelled.isEmpty {
+                            pastAndCancelledSection(cancelledSubs: snapshot.cancelled)
+                        }
+                    } secondary: {
+                        subscriptionsListSection(snapshot: snapshot)
+                    }
+                } else {
                 ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 20) {
+                    let wide = geometry.size.width >= 800 && !dynamicTypeSize.isAccessibilitySize
+                    let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 24)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+                    layout {
                         summaryCard(snapshot: snapshot)
                             .padding(.horizontal, 20)
                             .padding(.top, isPushed ? 12 : 2)
 
-                        subscriptionsListSection(snapshot: snapshot)
-                            .padding(.horizontal, 20)
+                        VStack(alignment: .leading, spacing: 20) {
+                            subscriptionsListSection(snapshot: snapshot)
 
-                        if !snapshot.cancelled.isEmpty {
-                            pastAndCancelledSection(cancelledSubs: snapshot.cancelled)
-                                .padding(.horizontal, 20)
+                            if !snapshot.cancelled.isEmpty {
+                                pastAndCancelledSection(cancelledSubs: snapshot.cancelled)
+                            }
                         }
+                        .padding(.horizontal, 20)
                     }
-                    .padding(.bottom, usesSystemNavigation || isPushed ? 24 : 120)
-                    .frame(maxWidth: 760)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: wide ? 1100 : 760)
                     .frame(maxWidth: .infinity)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                }
             }
         }
         .navigationTitle("Subscriptions")
@@ -244,7 +262,18 @@ struct SubscriptionsView: View {
 
     // MARK: - Summary card (amount + icons on one row, insight in the card)
 
-    private func summaryCard(snapshot: SubscriptionsSnapshot) -> some View {
+    private func subscriptionMetric(_ title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.subheadline).foregroundStyle(SpendyColors.textSecondary)
+            Text(value).font(.title2.bold().monospacedDigit())
+                .foregroundStyle(SpendyColors.textPrimary)
+                .lineLimit(1).minimumScaleFactor(0.65)
+        }
+        .frame(maxWidth: .infinity, minHeight: 90, alignment: .leading)
+        .padding(16)
+    }
+
+    private func summaryCard(snapshot: SubscriptionsSnapshot, showsBackground: Bool = true) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Monthly commitment")
                 .font(.subheadline.weight(.medium))
@@ -275,7 +304,7 @@ struct SubscriptionsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background { groupedCardBackground }
+        .background { if showsBackground { groupedCardBackground } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Monthly subscription total")
     }

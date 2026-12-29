@@ -44,11 +44,13 @@ struct HomeNavigationHeader: ToolbarContent {
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
+            Button("Budget", systemImage: "target", action: onBudget)
+                .accessibilityIdentifier("home-budget")
             Button("Analytics and statistics", systemImage: SFIcons.tabAnalytics, action: onAnalytics)
                 .popoverTip(analyticsTip)
             if !usesSystemNavigation {
                 Menu("More actions", systemImage: "ellipsis") { moreActions }
-                    .accessibilityHint("Budget, currency converter, and amount visibility")
+                    .accessibilityHint("Spending month, currency converter, and amount visibility")
             }
 
         }
@@ -64,7 +66,6 @@ struct HomeNavigationHeader: ToolbarContent {
     }
 
     @ViewBuilder private var moreActions: some View {
-                Button("Budget", systemImage: "target", action: onBudget)
                 Button("Select Spending Month", systemImage: "calendar", action: onSelectSpendingMonth)
                 Button("Currency Converter", systemImage: "arrow.left.arrow.right", action: onConverter)
                 Divider()

@@ -10,20 +10,26 @@ import SwiftUI
 struct MainTabView: View {
     @Environment(ExpenseStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var windowSize: CGSize = .zero
     @State private var selectedTab: AppTab = .home
     @State private var showAddTransaction: Bool = false
     @State private var isHomeDrawerExpanded: Bool = false
     @State private var isHomeSubpageActive: Bool = false
     @State private var isAnalyticsSubpageActive: Bool = false
     @State private var quickActionManager = QuickActionManager.shared
-    @State private var systemNavigationRequested = false
+    @State private var navigationPlacement: SpendySystemNavigationPreference.Placement = .compact
     @State private var showReceiptSourceChoices = false
 
     private var usesSystemNavigation: Bool {
         #if DEBUG
         if ProcessInfo.processInfo.environment["SPENDY_UI_TEST_SYSTEM_NAVIGATION"] == "1" { return true }
         #endif
-        return systemNavigationRequested
+        return navigationPlacement == .vertical || (navigationPlacement == .regular && !usesPortraitDock)
+    }
+
+    private var usesPortraitDock: Bool {
+        windowSize.width >= 600 && windowSize.height > windowSize.width
     }
 
     @AppStorage("hasSeenReceiptScanIntroduction") private var hasSeenReceiptIntroduction = false
@@ -49,6 +55,11 @@ struct MainTabView: View {
         }
     }
 
+    private var floatsDockOverHome: Bool {
+        selectedTab == .home && !usesSystemNavigation && horizontalSizeClass != .regular
+            && windowSize.width < 600 && windowSize.height >= 650
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             // Main Screen Content
@@ -62,7 +73,6 @@ struct MainTabView: View {
                         onReceiptSources: requestReceiptSources
                     )
                     .environment(\.spendyTipsAllowed, selectedTab == .home && !showAddTransaction && receiptSheet == nil && !showReceiptPhotos)
-                    .modifier(SpendyNavigationAdaptation())
                 }
 
                 Tab("Subscriptions", systemImage: SFIcons.subscriptions, value: AppTab.subscriptions) {
@@ -79,41 +89,26 @@ struct MainTabView: View {
                             selectedTab: $selectedTab,
                             isSubpageActiveBinding: $isAnalyticsSubpageActive
                         )
-                        .modifier(SpendyNavigationAdaptation())
+                        .modifier(SpendyNavigationAdaptation(hidesTabBar: isAnalyticsSubpageActive))
                     }
                     .environment(\.spendyTipsAllowed, selectedTab == .analytics && !showAddTransaction)
                 }
             }
             .tabViewStyle(.tabBarOnly)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            if !usesSystemNavigation {
-                // Adaptive Bottom Dock (Home + Subscriptions + Hero Blue Spend Pill)
-                GlassTabBar(
-                    selectedTab: $selectedTab,
-                    isExpanded: selectedTab == .home ? isHomeDrawerExpanded : true,
-                    onQuickAdd: {
-                        receiptToEdit = nil
-                        showAddTransaction = true
-                    },
-                    receiptNeedsIntroduction: !hasSeenReceiptIntroduction,
-                    receiptMenuRequest: receiptMenuRequest,
-                    onReceiptIntroduction: { receiptSheet = .introduction },
-                    onReceiptSource: selectReceiptSource
-                )
-                .padding(.bottom, 6)
-                .offset(y: isDockVisible || reduceMotion ? 0 : 120)
-                .opacity(isDockVisible ? 1 : 0)
-                .allowsHitTesting(isDockVisible)
-                .accessibilityHidden(!isDockVisible)
-                .animation(reduceMotion ? nil : AppMotion.fluidSpring, value: isDockVisible)
-            }
+            if floatsDockOverHome && isDockVisible { dock }
+        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !floatsDockOverHome && !usesSystemNavigation && isDockVisible { dock }
         }
         .overlay(alignment: .top) {
             SpendyStatusPillOverlay()
         }
         .environment(\.spendyUsesSystemNavigation, usesSystemNavigation)
-        .onPreferenceChange(SpendySystemNavigationPreference.self) { systemNavigationRequested = $0 }
+        .environment(\.spendyFloatsHomeDock, floatsDockOverHome)
+        .environment(\.spendyUsesPortraitDock, usesPortraitDock && !usesSystemNavigation)
+        .onPreferenceChange(SpendySystemNavigationPreference.self) { navigationPlacement = $0 }
         .confirmationDialog("Receipt image", isPresented: $showReceiptSourceChoices, titleVisibility: .visible) {
             Button("Scan with camera", systemImage: "camera") { selectReceiptSource(.camera) }
             Button("Choose photo", systemImage: "photo") { selectReceiptSource(.photos) }
@@ -200,6 +195,22 @@ struct MainTabView: View {
                 quickActionManager.targetTab = nil
             }
         }
+    }
+
+    private var dock: some View {
+        GlassTabBar(
+            selectedTab: $selectedTab,
+            isExpanded: selectedTab == .home ? isHomeDrawerExpanded : true,
+            onQuickAdd: {
+                receiptToEdit = nil
+                showAddTransaction = true
+            },
+            receiptNeedsIntroduction: !hasSeenReceiptIntroduction,
+            receiptMenuRequest: receiptMenuRequest,
+            onReceiptIntroduction: { receiptSheet = .introduction },
+            onReceiptSource: selectReceiptSource
+        )
+        .padding(.bottom, 6)
     }
 
     private func requestReceiptSources() {

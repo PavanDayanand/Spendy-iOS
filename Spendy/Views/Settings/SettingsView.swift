@@ -46,109 +46,39 @@ struct SettingsView: View {
     private let termsOfUseURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")
 
     var body: some View {
-        @Bindable var store = store
         NavigationStack(path: $navigationPath) {
             ZStack {
                 SpendyColors.settingsBackground
                     .ignoresSafeArea()
 
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 24) {
-                        profileCard
-
-                        settingsGroup(title: "Money") {
-                            NavigationLink(value: SettingsDestination.accounts) {
-                                linkRow(icon: "creditcard", title: "Accounts", value: "\(store.accounts.count)")
-                            }
-                            groupDivider
-                            NavigationLink(value: SettingsDestination.categories) {
-                                linkRow(icon: "square.grid.2x2", title: "Categories", value: "\(store.categories.count)")
-                            }
-
+                GeometryReader { geometry in
+                    if SpendyAdaptiveLayout.usesTabletPanes(in: geometry) {
+                        SpendyScrollableColumns {
+                            profileCard
+                            moneySettings
+                            exportSettings
+                        } secondary: {
+                            appPreferences
+                            helpSettings
+                            footerSection
                         }
-
-                        settingsGroup(title: "App preferences") {
-                            Menu {
-                                Picker("Appearance", selection: $store.appearanceMode) {
-                                    ForEach([AppearanceMode.system, .light, .dark]) { mode in
-                                        Label(mode.rawValue, systemImage: mode.sfSymbol)
-                                            .tag(mode)
-                                    }
-                                }
-                            } label: {
-                                settingsNavigationRow(icon: "circle.lefthalf.filled", title: "Appearance",
-                                                      value: store.appearanceMode.rawValue, disclosure: "chevron.up.chevron.down")
+                    } else {
+                        ScrollView(showsIndicators: false) {
+                            VStack(spacing: 24) {
+                                profileCard
+                                moneySettings
+                                appPreferences
+                                exportSettings
+                                helpSettings
+                                footerSection
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("settings-appearance")
-                            .accessibilityValue(store.appearanceMode.rawValue)
-                            groupDivider
-                            Toggle(isOn: $translucentSheets) {
-                                HStack(spacing: 14) {
-                                    rowIcon("square.on.square")
-                                    Text("Translucent sheets").font(.body.weight(.medium))
-                                }
-                            }
-                            .tint(SpendyColors.switchTint)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .frame(minHeight: 52)
-                            .accessibilityIdentifier("settings-translucent-sheets")
-                            groupDivider
-                            NavigationLink(value: SettingsDestination.insights) {
-                                linkRow(icon: SpendyInsightBrandMark.symbol, title: "Spendy Insights", value: store.insightsEnabled ? "On" : "Off")
-                            }.buttonStyle(.plain)
-                            groupDivider
-                            NavigationLink(value: SettingsDestination.notifications) {
-                                linkRow(icon: "bell", title: "Notifications", value: nil)
-                            }.buttonStyle(.plain)
-                            groupDivider
-                            NavigationLink(value: SettingsDestination.siri) {
-                                linkRow(icon: "mic", title: "Siri & Shortcuts", value: nil)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("settings-siri")
-                            groupDivider
-                            Toggle(isOn: Binding(
-                                get: { store.hapticsEnabled },
-                                set: { store.hapticsEnabled = $0 }
-                            )) {
-                                HStack(spacing: 14) {
-                                    rowIcon("waveform")
-                                    Text("Haptic feedback").font(.body.weight(.medium))
-                                }
-                            }
-                            .tint(SpendyColors.switchTint)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .frame(minHeight: 52)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 12)
+                            .padding(.bottom, 40)
+                            .frame(maxWidth: 680)
+                            .frame(maxWidth: .infinity)
                         }
-
-                        settingsGroup(title: "Data & exports") {
-                            NavigationLink(value: SettingsDestination.dataBackup) {
-                                linkRow(icon: "externaldrive", title: "Backup & Restore", value: "JSON")
-                            }
-                            groupDivider
-                            NavigationLink(value: SettingsDestination.monthlyReceipt) {
-                                linkRow(icon: "printer", title: "Monthly receipt", value: nil)
-                            }
-                            .buttonStyle(.plain)
-                        }
-
-                        settingsGroup(title: "Help & information") {
-                            NavigationLink(value: SettingsDestination.about) {
-                                linkRow(icon: "questionmark.circle", title: "Help & about Spendy", value: nil)
-                            }
-                            .accessibilityIdentifier("settings-help-about")
-                        }
-
-                        footerSection
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
-                    .padding(.bottom, 40)
-                    .frame(maxWidth: 680)
-                    .frame(maxWidth: .infinity)
                 }
             }
             .navigationTitle("Settings")
@@ -199,6 +129,101 @@ struct SettingsView: View {
         .presentationDragIndicator(.hidden)
         .presentationBackground(SpendyColors.settingsBackground)
         .preferredColorScheme(store.colorScheme)
+    }
+
+    private var moneySettings: some View {
+        settingsGroup(title: "Money") {
+            NavigationLink(value: SettingsDestination.accounts) {
+                linkRow(icon: "creditcard", title: "Accounts", value: "\(store.accounts.count)")
+            }
+            groupDivider
+            NavigationLink(value: SettingsDestination.categories) {
+                linkRow(icon: "square.grid.2x2", title: "Categories", value: "\(store.categories.count)")
+            }
+
+        }
+    }
+
+    private var appPreferences: some View {
+        @Bindable var store = store
+        return settingsGroup(title: "App preferences") {
+            Menu {
+                Picker("Appearance", selection: $store.appearanceMode) {
+                    ForEach([AppearanceMode.system, .light, .dark]) { mode in
+                        Label(mode.rawValue, systemImage: mode.sfSymbol)
+                            .tag(mode)
+                    }
+                }
+            } label: {
+                settingsNavigationRow(icon: "circle.lefthalf.filled", title: "Appearance",
+                                      value: store.appearanceMode.rawValue, disclosure: "chevron.up.chevron.down")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("settings-appearance")
+            .accessibilityValue(store.appearanceMode.rawValue)
+            groupDivider
+            Toggle(isOn: $translucentSheets) {
+                HStack(spacing: 14) {
+                    rowIcon("square.on.square")
+                    Text("Translucent sheets").font(.body.weight(.medium))
+                }
+            }
+            .tint(SpendyColors.switchTint)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(minHeight: 52)
+            .accessibilityIdentifier("settings-translucent-sheets")
+            groupDivider
+            NavigationLink(value: SettingsDestination.insights) {
+                linkRow(icon: SpendyInsightBrandMark.symbol, title: "Spendy Insights", value: store.insightsEnabled ? "On" : "Off")
+            }.buttonStyle(.plain)
+            groupDivider
+            NavigationLink(value: SettingsDestination.notifications) {
+                linkRow(icon: "bell", title: "Notifications", value: nil)
+            }.buttonStyle(.plain)
+            groupDivider
+            NavigationLink(value: SettingsDestination.siri) {
+                linkRow(icon: "mic", title: "Siri & Shortcuts", value: nil)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("settings-siri")
+            groupDivider
+            Toggle(isOn: Binding(
+                get: { store.hapticsEnabled },
+                set: { store.hapticsEnabled = $0 }
+            )) {
+                HStack(spacing: 14) {
+                    rowIcon("waveform")
+                    Text("Haptic feedback").font(.body.weight(.medium))
+                }
+            }
+            .tint(SpendyColors.switchTint)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(minHeight: 52)
+        }
+    }
+
+    private var exportSettings: some View {
+        settingsGroup(title: "Data & exports") {
+            NavigationLink(value: SettingsDestination.dataBackup) {
+                linkRow(icon: "externaldrive", title: "Backup & Restore", value: "JSON")
+            }
+            groupDivider
+            NavigationLink(value: SettingsDestination.monthlyReceipt) {
+                linkRow(icon: "printer", title: "Monthly receipt", value: nil)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var helpSettings: some View {
+        settingsGroup(title: "Help & information") {
+            NavigationLink(value: SettingsDestination.about) {
+                linkRow(icon: "questionmark.circle", title: "Help & about Spendy", value: nil)
+            }
+            .accessibilityIdentifier("settings-help-about")
+        }
     }
 
     // MARK: - Profile

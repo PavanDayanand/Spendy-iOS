@@ -19,11 +19,27 @@ import XCTest
         }
     }
 
+    func testTallActivityStartsBelowMeasuredSummary() {
+        XCTAssertEqual(SpendyAdaptiveLayout.activityRestingOffset(totalHeight: 1100, bottomInset: 34, summaryHeight: 520), 536)
+        XCTAssertEqual(SpendyAdaptiveLayout.activityRestingOffset(totalHeight: 800, bottomInset: 34, summaryHeight: 400),
+                       SpendyAdaptiveLayout.activityRestingOffset(totalHeight: 800, bottomInset: 34))
+        XCTAssertEqual(SpendyAdaptiveLayout.activityRestingOffset(totalHeight: 1100, bottomInset: 34, summaryHeight: 900),
+                       SpendyAdaptiveLayout.activityRestingOffset(totalHeight: 1100, bottomInset: 34))
+    }
+
     func testOpenPortraitUsesFlowAndLandscapeUsesAdjacentPanes() {
         XCTAssertEqual(SpendyAdaptiveLayout.home(size: CGSize(width: 669, height: 951), regularWidth: true), .portrait)
         XCTAssertEqual(SpendyAdaptiveLayout.home(size: CGSize(width: 951, height: 669), regularWidth: true), .arranged)
         XCTAssertFalse(SpendyAdaptiveLayout.usesColumns(size: CGSize(width: 744, height: 1133)))
         XCTAssertTrue(SpendyAdaptiveLayout.usesColumns(size: CGSize(width: 951, height: 669)))
+        XCTAssertEqual(SpendyAdaptiveLayout.home(size: CGSize(width: 820, height: 375), regularWidth: false), .arranged)
+    }
+
+    func testWidePanesUseWindowSpaceAndKeepAnActiveFoldClear() {
+        XCTAssertTrue(SpendyAdaptiveLayout.usesWidePanes(size: CGSize(width: 820, height: 680)))
+        XCTAssertFalse(SpendyAdaptiveLayout.usesWidePanes(size: CGSize(width: 820, height: 390)))
+        XCTAssertFalse(SpendyAdaptiveLayout.usesWidePanes(size: CGSize(width: 669, height: 951)))
+        XCTAssertTrue(SpendyAdaptiveLayout.usesWidePanes(size: CGSize(width: 669, height: 951), activeFold: true))
     }
 
     func testPartialFoldAndNarrowMultitaskingRemainUsable() {

@@ -39,22 +39,24 @@ final class AmountEntryFlowUITests: XCTestCase {
 
     @MainActor func testBudgetDecimalAndStartDaySurviveReopening() {
         let app = launch()
-        app.buttons["More actions"].tap()
-        app.buttons["Budget"].firstMatch.tap()
+        app.buttons["home-budget"].tap()
         XCTAssertTrue(app.buttons["Set budget"].waitForExistence(timeout: 5))
         app.buttons["Set budget"].tap()
         XCTAssertTrue(app.staticTexts["Set Budget"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.keyboards.firstMatch.exists)
         for digit in ["5", "0", "0", ".", "5"] { app.buttons[digit].tap() }
         app.buttons["Weekly"].tap()
-        app.buttons["Starts Mon"].tap()
+        let startDay = app.descendants(matching: .any).matching(identifier: "budget-start-day").firstMatch
+        XCTAssertTrue(startDay.waitForExistence(timeout: 5))
+        XCTAssertEqual(startDay.label, "Starts Mon")
+        startDay.tap()
         app.buttons["Wed"].tap()
         capture(app, "Budget shared transaction layout")
         app.buttons["Save"].tap()
         app.buttons["Budget Options"].tap()
         app.buttons["Edit Budget"].tap()
         XCTAssertTrue(app.staticTexts["500.50"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Starts Wed"].exists)
+        XCTAssertEqual(startDay.label, "Starts Wed")
         capture(app, "Budget preserved decimal and start day")
     }
 }

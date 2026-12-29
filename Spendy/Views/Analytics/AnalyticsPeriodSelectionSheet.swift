@@ -55,7 +55,7 @@ struct AnalyticsPeriodSelectionSheet: View {
         }
         .tint(SpendyColors.textPrimary)
         .modifier(SpendySheetAppearance())
-        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(period == .month ? 260 : 460)])
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(period == .month ? 260 : 460), .large])
         .presentationDragIndicator(.visible)
     }
 }

@@ -125,6 +125,13 @@ struct TransactionDetailSheet: View {
                 selectedCategoryId: Binding(
                     get: { transaction.categoryId },
                     set: { newCategoryId in
+                        if newCategoryId.isEmpty {
+                            guard !store.isUncategorized(transaction) else { return }
+                            var updated = transaction
+                            updated.categoryId = ""
+                            store.updateTransaction(updated)
+                            return
+                        }
                         guard let chosen = store.categories.first(where: { $0.id == newCategoryId }) else { return }
                         store.categorizeTransaction(transaction, to: chosen)
                     }

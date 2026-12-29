@@ -11,6 +11,14 @@ struct CategoryPickerDrawer: View {
 
     @State private var searchText: String = ""
 
+    private var searchQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var offersUncategorized: Bool {
+        searchQuery.isEmpty || "Uncategorized".localizedCaseInsensitiveContains(searchQuery)
+    }
+
     private var filteredCategories: [Category] {
         categories.filter { $0.type == currentType }
     }
@@ -76,6 +84,22 @@ struct CategoryPickerDrawer: View {
             } content: {
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 22) {
+                        if offersUncategorized {
+                            Button {
+                                selectedCategoryId = ""
+                                dismiss()
+                            } label: {
+                                Label(selectedCategoryId.isEmpty ? "Uncategorized" : "Clear category", systemImage: "tag.slash")
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            }
+                            .foregroundStyle(SpendyColors.textPrimary)
+                            .accessibilityIdentifier("clear-transaction-category")
+                        }
+                        if !offersUncategorized && groupedFolders.isEmpty {
+                            ContentUnavailableView.search(text: searchQuery)
+                                .accessibilityIdentifier("category-picker-no-results")
+                        }
+
                         // 1. Suggested Section
                         if !suggestedCategories.isEmpty {
                             categoryFolderBlock(

@@ -33,12 +33,12 @@ struct SpendyExpandingSegmentedControl<T: Hashable & Identifiable>: View {
                     HapticsManager.shared.trigger(.selection)
                 } label: {
                     Text(titleFor(item))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(isSelected ? selectionForeground : SpendyColors.textSecondary)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isSelected ? selectionForeground : SpendyColors.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
+                        .frame(minHeight: 44)
                         .background {
                             if isSelected {
                                 Capsule()
@@ -56,7 +56,7 @@ struct SpendyExpandingSegmentedControl<T: Hashable & Identifiable>: View {
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: CGFloat(items.count) * 80 + 8)
-        .frame(height: 44)
+        .frame(minHeight: 44)
         .background {
             Capsule()
                 .fill(SpendyColors.transactionControlSurface)

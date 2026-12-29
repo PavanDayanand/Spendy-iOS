@@ -456,7 +456,7 @@ struct SharedEntityAnalyticsSheet: View {
             AddCategorySheet(categoryToEdit: cat, isSettingsPage: isSettingsPage)
         }
         .sheet(item: $editingAccountToEdit) { acc in
-            AddAccountSheet(accountToEdit: acc)
+            AddAccountSheet(accountToEdit: acc, currentBalance: store.balance(for: acc.id))
         }
         .sheet(item: $inspectingTransaction, onDismiss: {
             editingTransaction = pendingTransactionEdit

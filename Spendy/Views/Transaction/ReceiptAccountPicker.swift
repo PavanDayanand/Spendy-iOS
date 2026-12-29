@@ -3,6 +3,8 @@ import SwiftUI
 // MARK: - Account Selection Drawer (Pure Native Liquid Glass Styling)
 struct ReceiptAccountPicker: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var selectedAccountId: String
     var title: String
     var accounts: [Account]
@@ -136,7 +138,8 @@ struct ReceiptAccountPicker: View {
             }
         }
         .modifier(SpendySheetAppearance())
-        .presentationDetents([.fraction(0.55), .medium])
+        .presentationDetents(verticalSizeClass == .compact || dynamicTypeSize.isAccessibilitySize
+            ? [.large] : [.fraction(0.55), .large])
         .presentationDragIndicator(.visible)
     }
 }

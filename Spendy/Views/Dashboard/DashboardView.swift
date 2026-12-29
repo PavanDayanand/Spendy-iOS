@@ -116,7 +116,7 @@ struct HeroSpendBarChart: View {
                         HStack(spacing: 8) {
                             Rectangle().fill(gridColor).frame(height: 0.8)
                             Text(formatAxisNumber(level))
-                                .font(.system(size: 10, weight: .regular, design: .default))
+                                .font(.caption)
                                 .monospacedDigit()
                                 .foregroundStyle(SpendyColors.textSecondary)
                                 .frame(width: 50, alignment: .leading)
@@ -202,7 +202,7 @@ struct HeroSpendBarChart: View {
                 ForEach(dataPoints) { point in
                     let isSelected = scrubbedPoint?.id == point.id
                     Text(point.label)
-                        .font(.system(size: 12, weight: isSelected ? .bold : .semibold, design: isSelected ? .monospaced : .default))
+                        .font(.caption.weight(isSelected ? .bold : .semibold))
                         .monospacedDigit()
                         .foregroundStyle(
                             isSelected ? SpendyColors.textPrimary : (scrubbedPoint != nil ? SpendyColors.textTertiary : SpendyColors.textSecondary)
@@ -298,10 +298,12 @@ struct HeroSpendBarChart: View {
 
 // MARK: - Dashboard View
 struct DashboardView: View {
+    @Environment(\.spendyFloatsHomeDock) private var floatsHomeDock
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.spendyUsesSystemNavigation) private var usesSystemNavigation
+    @Environment(\.spendyUsesPortraitDock) private var usesPortraitDock
     @Environment(\.spendyTipsAllowed) private var tipsAllowed
     @Environment(ExpenseStore.self) private var store
     @Environment(QuickActionManager.self) private var quickActionManager
@@ -313,6 +315,9 @@ struct DashboardView: View {
     
     // Sheets & Navigation State
     @State private var showSettings: Bool = false
+    @State private var showTabletSettings = false
+    @State private var usesTabletPanes = false
+    @State private var showsSeparateAdd = false
     @State private var homeTipGroup = TipGroup(.firstAvailable) {
         HomeAnalyticsTip()
         HomeInsightTip()
@@ -489,11 +494,10 @@ struct DashboardView: View {
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
-                if usesSystemNavigation || horizontalSizeClass == .regular || geometry.size.height < 580 {
+                Group {
+                if !floatsHomeDock || SpendyAdaptiveLayout.usesTabletPanes(in: geometry) {
                     adaptiveHome(in: geometry.size, activeFold: SpendyAdaptiveLayout.hasActiveFold(in: geometry))
                 } else {
-                    // The navigation stack already reserves the top toolbar's safe area.
-                    // Only the drawer extends beneath the bottom home-indicator area.
                     let bottomInset = geometry.safeAreaInsets.bottom
                     let totalHeight = geometry.size.height + bottomInset
                     let summaryHeight = max(0, restingDrawerOffset(totalHeight: totalHeight, bottomInset: bottomInset) - 8)
@@ -522,18 +526,46 @@ struct DashboardView: View {
                         recentTransactionsDrawer(
                             totalHeight: totalHeight,
                             topInset: 0,
-                            bottomInset: bottomInset
+                            bottomInset: bottomInset,
+                            summaryHeight: homeSummaryHeight
                         )
                     }
                     .ignoresSafeArea(edges: .bottom)
                 }
+                }
+                .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+                    if showsSeparateAdd && !usesPortraitDock {
+                        Button { showAddTransaction = true } label: {
+                            Label("Add", systemImage: "plus")
+                                .font(.headline)
+                                .padding(.horizontal, 20)
+                                .frame(minHeight: 48)
+                                .foregroundStyle(SpendyColors.inverseText)
+                                .background(SpendyColors.textPrimary, in: Capsule())
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Add Transaction")
+                        }
+                        .padding(.trailing, 20)
+                        .padding(.vertical, 8)
+                        .background(SpendyColors.appBackground)
+                    }
+                }
+                .onGeometryChange(for: Bool.self) {
+                    $0.size.width >= 600 && $0.size.height > $0.size.width
+                } action: { showsSeparateAdd = $0 }
             }
-            .modifier(SpendyNavigationAdaptation())
+            .onGeometryChange(for: Bool.self) { SpendyAdaptiveLayout.usesTabletPanes(in: $0) } action: { usesTabletPanes = $0 }
+            .modifier(SpendyNavigationAdaptation(hidesTabBar: isSubpageActive))
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { homeToolbar }
             .toolbar(.visible, for: .navigationBar)
             .sheet(isPresented: $showSettings, onDismiss: {
+                settingsInitialDestination = nil
+            }) {
+                SettingsView(initialDestination: settingsInitialDestination)
+            }
+            .fullScreenCover(isPresented: $showTabletSettings, onDismiss: {
                 settingsInitialDestination = nil
             }) {
                 SettingsView(initialDestination: settingsInitialDestination)
@@ -676,27 +708,40 @@ struct DashboardView: View {
         let layout = SpendyAdaptiveLayout.home(size: size,
             regularWidth: horizontalSizeClass == .regular, activeFold: activeFold)
         if layout == .arranged {
-            SpendyAdaptiveColumns(allowsVertical: true) {
-                adaptiveSummary
+            SpendyTabletColumns {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        heroSpendBarSection
+                        AnalyticsBudgetSummary { showBudgetHub = true }
+                            .padding(16)
+                    }
+                    .padding(16)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .accessibilityIdentifier("home-spending-canvas")
             } secondary: {
                 GeometryReader { pane in
                     recentTransactionsDrawer(totalHeight: pane.size.height, topInset: 0, bottomInset: 0, isInline: true)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
         } else {
             ScrollView {
                 VStack(spacing: 24) {
-                    heroSpendBarSection
-                        .padding(.horizontal, AppSpacing.lg18)
+                    Group {
+                        if size.height < 440 {
+                            DisclosureGroup("Spending summary") { heroSpendBarSection }
+                        } else {
+                            heroSpendBarSection
+                        }
+                    }
+                    .padding(.horizontal, AppSpacing.lg18)
                     activityPreview(limit: layout == .compact ? 3 : 8,
                         showsFilters: layout == .portrait || drawerFilterCategoryId != nil
                             || drawerFilterAccountId != nil || drawerFilterType != nil)
                 }
                 .padding(.top, 8)
                 .padding(.horizontal, layout == .portrait ? 16 : 8)
-                .padding(.bottom, usesSystemNavigation ? 24 : 80)
+                .padding(.bottom, 24)
                 .frame(maxWidth: 840)
                 .frame(maxWidth: .infinity)
             }
@@ -714,11 +759,17 @@ struct DashboardView: View {
                     .foregroundStyle(SpendyColors.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 12)
-                Button("See all") { showAllTransactions = true }
-                    .font(.subheadline)
-                    .foregroundStyle(SpendyColors.textSecondary)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityLabel("See all transactions")
+                Button {
+                    showAllTransactions = true
+                } label: {
+                    Text("See all")
+                        .font(.subheadline)
+                        .foregroundStyle(SpendyColors.textSecondary)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("See all transactions")
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
@@ -738,7 +789,7 @@ struct DashboardView: View {
             }
         }
         .padding(.bottom, 12)
-        .background(SpendyColors.recentActivityBackground, in: .rect(cornerRadius: 28))
+        .background(showsSeparateAdd ? Color.clear : SpendyColors.recentActivityBackground, in: .rect(cornerRadius: 28))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-activity-preview")
     }
@@ -755,6 +806,7 @@ struct DashboardView: View {
 
     @ToolbarContentBuilder private var homeToolbar: some ToolbarContent {
         if usesSystemNavigation {
+            if !showsSeparateAdd {
             if #available(iOS 27.0, *) {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add Transaction", systemImage: "plus") { showAddTransaction = true }
@@ -765,16 +817,21 @@ struct DashboardView: View {
                     Button("Add Transaction", systemImage: "plus") { showAddTransaction = true }
                 }
             }
+            }
             ToolbarItem(placement: .secondaryAction) {
                 Button("Scan receipt", systemImage: "receipt.viewfinder", action: onReceiptSources)
             }
         }
         HomeNavigationHeader(hideBalance: $hideBalance,
-            analyticsTip: tipsAllowed && store.hasCompletedOnboarding && !showSettings && !isSubpageActive && !isSheetExpanded
+            analyticsTip: tipsAllowed && store.hasCompletedOnboarding && !showSettings && !showTabletSettings && !isSubpageActive && !isSheetExpanded
                 ? homeTipGroup.currentTip as? HomeAnalyticsTip : nil,
             onSettings: {
                 settingsInitialDestination = nil
-                showSettings = true
+                if usesTabletPanes {
+                    showTabletSettings = true
+                } else {
+                    showSettings = true
+                }
             },
             onAnalytics: {
                 analyticsInitialDate = nil
@@ -874,11 +931,11 @@ struct DashboardView: View {
                 analyticsInitialPeriodFilter = periodFilter
                 showAnalyticsView = true
             }
-            .environment(\.spendyTipsAllowed, tipsAllowed && !isSubpageActive && !showSettings)
+            .environment(\.spendyTipsAllowed, tipsAllowed && !isSubpageActive && !showSettings && !showTabletSettings)
     }
 
     // MARK: - 4. Interactive Bottom Transactions Drawer
-    private func recentTransactionsDrawer(totalHeight: CGFloat, topInset: CGFloat, bottomInset: CGFloat, isInline: Bool = false) -> some View {
+    private func recentTransactionsDrawer(totalHeight: CGFloat, topInset: CGFloat, bottomInset: CGFloat, isInline: Bool = false, summaryHeight: CGFloat = 0) -> some View {
         let activityExpanded = isInline || isSheetExpanded
         let transactions = displayedTransactions
         let uncategorized = drawerFilterCategoryId == nil
@@ -886,14 +943,17 @@ struct DashboardView: View {
             : []
         let uncategorizedIDs = Set(uncategorized.map(\.id))
         let regularTransactions = transactions.filter { !uncategorizedIDs.contains($0.id) }
-        let restingLimit = uncategorized.isEmpty ? 3 : 2
+        let restingOffset = SpendyAdaptiveLayout.activityRestingOffset(totalHeight: totalHeight, bottomInset: bottomInset, summaryHeight: summaryHeight)
+        let extraRows = totalHeight > 850 && summaryHeight > 0
+            ? max(0, Int((totalHeight - restingOffset - bottomInset - 350) / 70)) : 0
+        let restingLimit = (uncategorized.isEmpty ? 3 : 2) + extraRows
         let recentIDs = Set(regularTransactions.prefix(restingLimit).map(\.id))
         let groups = drawerGroupedTransactions(regularTransactions).compactMap { day, title, net, transactions -> (Date, String, Double, [Transaction])? in
             let visible = activityExpanded ? transactions : transactions.filter { recentIDs.contains($0.id) }
             return visible.isEmpty ? nil : (day, title, net, visible)
         }
         return HomeActivityDrawer(
-            totalHeight: totalHeight, topInset: topInset, bottomInset: bottomInset, isInline: isInline,
+            totalHeight: totalHeight, topInset: topInset, bottomInset: bottomInset, summaryHeight: summaryHeight, isInline: isInline,
             isExpanded: Binding(get: { isSheetExpanded }, set: { setExpandedState($0) })
         ) { expansion, drag in
             let pinnedHeader = VStack(spacing: 0) {
@@ -919,8 +979,9 @@ struct DashboardView: View {
                                 .accessibilityAddTraits(.isHeader)
                         } else {
                         Button { toggleActivityDrawer() } label: {
-                            Text("Recent activity")
-                                .font(.system(size: 24, weight: .bold, design: .default))
+                            Label("Recent activity", systemImage: isSheetExpanded ? "chevron.down" : "chevron.up")
+                                .labelStyle(.titleAndIcon)
+                                .font(.title2.bold())
                                 .foregroundStyle(SpendyColors.textPrimary)
                                 .offset(y: -6)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -1033,7 +1094,7 @@ struct DashboardView: View {
                     pinnedHeader
                 }
                 .scrollEdgeEffectStyle(.soft, for: .top)
-                .safeAreaPadding(.bottom, isInline || usesSystemNavigation ? 16 : bottomInset + 78)
+                .safeAreaPadding(.bottom, isInline || !floatsHomeDock ? 16 : bottomInset + 78)
                 .scrollDisabled(!activityExpanded)
                 .frame(maxHeight: .infinity, alignment: .top)
 
@@ -1124,7 +1185,7 @@ struct DashboardView: View {
 
     private func restingDrawerOffset(totalHeight: CGFloat, bottomInset: CGFloat) -> CGFloat {
         // Header + three 60-point rows + a small gap + the existing dock and safe area.
-        SpendyAdaptiveLayout.activityRestingOffset(totalHeight: totalHeight, bottomInset: bottomInset)
+        SpendyAdaptiveLayout.activityRestingOffset(totalHeight: totalHeight, bottomInset: bottomInset, summaryHeight: homeSummaryHeight)
     }
 
     // MARK: - Transaction Row Item (Matches Exact Visual Design)

@@ -2,18 +2,26 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var spendyUsesSystemNavigation = false
+    @Entry var spendyUsesPortraitDock = false
+    @Entry var spendyFloatsHomeDock = false
 }
 
 struct SpendySystemNavigationPreference: PreferenceKey {
-    static let defaultValue = false
+    enum Placement: Int {
+        case compact, regular, vertical
+    }
 
-    static func reduce(value: inout Bool, nextValue: () -> Bool) {
-        value = value || nextValue()
+    static let defaultValue: Placement = .compact
+
+    static func reduce(value: inout Placement, nextValue: () -> Placement) {
+        let next = nextValue()
+        if next.rawValue > value.rawValue { value = next }
     }
 }
 
 /// Read inside each navigation destination, where the system supplies bar geometry.
 struct SpendyNavigationAdaptation: ViewModifier {
+    var hidesTabBar = false
     @Environment(\.spendyUsesSystemNavigation) private var usesSystemNavigation
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -23,12 +31,12 @@ struct SpendyNavigationAdaptation: ViewModifier {
                 content.modifier(SpendyVerticalNavigationAdaptation())
             } else {
                 content.preference(key: SpendySystemNavigationPreference.self,
-                                   value: horizontalSizeClass == .regular)
+                                   value: horizontalSizeClass == .regular ? .regular : .compact)
             }
         }
         // Bar preferences must originate inside the tab's navigation content.
         // Applying this to TabView itself leaves its native bar visible on iPhone.
-        .toolbarVisibility(usesSystemNavigation ? .automatic : .hidden, for: .tabBar)
+        .toolbarVisibility(usesSystemNavigation && !hidesTabBar ? .automatic : .hidden, for: .tabBar)
     }
 }
 
@@ -38,7 +46,11 @@ private struct SpendyVerticalNavigationAdaptation: ViewModifier {
     @Environment(\.toolbarVerticalEdge) private var verticalEdge
 
     func body(content: Content) -> some View {
-        content.preference(key: SpendySystemNavigationPreference.self,
-                           value: horizontalSizeClass == .regular || verticalEdge != nil)
+        let placement: SpendySystemNavigationPreference.Placement = if verticalEdge != nil {
+            .vertical
+        } else {
+            horizontalSizeClass == .regular ? .regular : .compact
+        }
+        content.preference(key: SpendySystemNavigationPreference.self, value: placement)
     }
 }

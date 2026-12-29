@@ -11,6 +11,20 @@
 
 import SwiftUI
 
+private struct CompactTransactionSearch: ViewModifier {
+    let enabled: Bool
+    @Binding var query: String
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.searchable(text: $query, isPresented: $isPresented, prompt: "Search transactions")
+        } else {
+            content
+        }
+    }
+}
+
 struct AllTransactionsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(ExpenseStore.self) private var store
@@ -28,6 +42,7 @@ struct AllTransactionsView: View {
     // Search & Filters
     @State private var pinnedHeaderHeight: CGFloat = 116
     @State private var searchQuery: String = ""
+    @State private var usesWideControls = false
     @State private var selectedCategoryIDs: Set<String>? = nil
     @State private var showsCategoryFilter = false
     @State private var showsAccountFilter = false
@@ -175,7 +190,7 @@ struct AllTransactionsView: View {
             }
 
             // Horizontal Scrollable Liquid Glass Filter Capsules
-            if areFiltersExpanded {
+            if areFiltersExpanded && !usesWideControls {
                 horizontalFilterBar
                     .padding(.vertical, 8)
                     .transition(.opacity)
@@ -194,70 +209,99 @@ struct AllTransactionsView: View {
                 // Clean Background
                 SpendyColors.appBackground
                     .ignoresSafeArea()
-            
-                ZStack(alignment: .top) {
-                    // Scrollable Content Layer
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 18) {
-                            // Grouped Transactions List
-                            if filteredTransactions.isEmpty {
-                                emptyStateView
-                                    .frame(minHeight: max(0, viewport.size.height - pinnedHeaderHeight - 24))
-                                    .frame(maxWidth: .infinity)
-                            } else {
-                                LazyVStack(spacing: 20) {
-                                    if !uncategorizedTransactions.isEmpty {
-                                        UncategorizedStackSection(
-                                            transactions: uncategorizedTransactions,
-                                            isExpanded: $isUncategorizedExpanded,
-                                            onInspect: { tx in
-                                                inspectingTransaction = tx
-                                            }
-                                        )
-                                    }
 
-                                    ForEach(groupedTransactions, id: \.0) { groupTitle, groupNet, txs in
-                                        VStack(alignment: .leading, spacing: 10) {
-                                            // Section Header: Date (Left) & Group Total (Right)
-                                            HStack {
-                                                Text(groupTitle)
-                                                    .font(AppTypography.subheadlineSemibold)
-                                                    .foregroundStyle(SpendyColors.textSecondary)
-                                            
-                                                Spacer()
-                                            
-                                                Text(formattedGroupNetTotal(groupNet))
-                                                    .spendyNumberFont(size: 14, weight: .medium, tracking: -0.2)
-                                                    .foregroundStyle(SpendyColors.textTertiary)
-                                            }
-                                            .padding(.horizontal, 4)
-                                        
-                                            // Individual Transaction Cards (Matching Category Card Design)
-                                            SpendyGroupedList(items: txs) { tx in
-                                                transactionCard(tx)
-                                                    .accessibilityIdentifier("spending-transaction-\(tx.id)")
-                                            }
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        // Grouped Transactions List
+                        if filteredTransactions.isEmpty {
+                            emptyStateView
+                                .frame(minHeight: max(0, viewport.size.height - pinnedHeaderHeight - 24))
+                                .frame(maxWidth: .infinity)
+                        } else {
+                            LazyVStack(spacing: 20) {
+                                if !uncategorizedTransactions.isEmpty {
+                                    UncategorizedStackSection(
+                                        transactions: uncategorizedTransactions,
+                                        isExpanded: $isUncategorizedExpanded,
+                                        onInspect: { tx in
+                                            inspectingTransaction = tx
+                                        }
+                                    )
+                                }
+
+                                ForEach(groupedTransactions, id: \.0) { groupTitle, groupNet, txs in
+                                    VStack(alignment: .leading, spacing: 10) {
+                                        // Section Header: Date (Left) & Group Total (Right)
+                                        HStack {
+                                            Text(groupTitle)
+                                                .font(AppTypography.subheadlineSemibold)
+                                                .foregroundStyle(SpendyColors.textSecondary)
+
+                                            Spacer()
+
+                                            Text(formattedGroupNetTotal(groupNet))
+                                                .spendyNumberFont(size: 14, weight: .medium, tracking: -0.2)
+                                                .foregroundStyle(SpendyColors.textTertiary)
+                                        }
+                                        .padding(.horizontal, 4)
+
+                                        // Individual Transaction Cards (Matching Category Card Design)
+                                        SpendyGroupedList(items: txs, isEnclosed: !usesWideControls) { tx in
+                                            transactionCard(tx)
+                                                .accessibilityIdentifier("spending-transaction-\(tx.id)")
                                         }
                                     }
                                 }
-                                .padding(.horizontal, 20)
-                                .padding(.top, 2)
-                                .padding(.bottom, 16)
                             }
+                            .padding(.horizontal, 20)
+                            .padding(.top, 2)
+                            .padding(.bottom, 16)
                         }
                     }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .safeAreaBar(edge: .top, spacing: 0) {
-                        // Keep the live filters in their existing overlay, while registering
-                        // its measured height for the system's scroll-edge treatment.
-                        Color.clear.frame(height: pinnedHeaderHeight).accessibilityHidden(true)
-                    }
-                    .scrollEdgeEffectStyle(.soft, for: .top)
-                    .accessibilityIdentifier("allTransactionsViewport")
-
-                    pinnedHeader.zIndex(1)
-
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .safeAreaBar(edge: .top, spacing: 0) { pinnedHeader }
+                .scrollEdgeEffectStyle(.soft, for: .top)
+                .accessibilityIdentifier("allTransactionsViewport")
+            }
+        }
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width >= 600 && $0.size.height >= 430
+        } action: { usesWideControls = $0 }
+        .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+            if usesWideControls {
+                VStack(spacing: 8) {
+                if areFiltersExpanded {
+                    horizontalFilterBar
+                        .accessibilityIdentifier("transaction-filters")
+                }
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass")
+                        .accessibilityHidden(true)
+                    TextField("Search transactions", text: $searchQuery)
+                    Button(areFiltersExpanded ? "Hide filters" : "Filters",
+                           systemImage: "line.3.horizontal.decrease") {
+                        areFiltersExpanded.toggle()
+                    }
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityIdentifier("home-transactions-filters")
+                Button { showAddTransaction = true } label: {
+                    Label("Add", systemImage: "plus")
+                        .font(.headline)
+                        .padding(.horizontal, 20)
+                        .frame(minHeight: 48)
+                        .foregroundStyle(SpendyColors.inverseText)
+                        .background(SpendyColors.textPrimary, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Add Transaction")
+                .accessibilityIdentifier("transactions-add")
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+                }
+                .background(SpendyColors.appBackground)
             }
         }
         .navigationTitle(scopeTitle ?? "All Transactions")
@@ -270,9 +314,10 @@ struct AllTransactionsView: View {
                 isSearchPresented = true
             }
         }
-        .searchable(text: $searchQuery, isPresented: $isSearchPresented, prompt: "Search transactions")
+        .modifier(CompactTransactionSearch(enabled: !usesWideControls, query: $searchQuery, isPresented: $isSearchPresented))
         .searchPresentationToolbarBehavior(.avoidHidingContent)
         .toolbar {
+            if !usesWideControls {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(areFiltersExpanded ? "Hide transaction filters" : "Show transaction filters",
                        systemImage: areFiltersExpanded ? "xmark" : "line.3.horizontal.decrease") {
@@ -280,11 +325,14 @@ struct AllTransactionsView: View {
                 }
                 .accessibilityIdentifier("home-transactions-filters")
             }
-            DefaultToolbarItem(kind: .search, placement: .bottomBar)
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) {
-                Button("Add Transaction", systemImage: "plus") { showAddTransaction = true }
-                    .accessibilityIdentifier("transactions-add")
+            }
+            if !usesWideControls {
+                DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Add Transaction", systemImage: "plus") { showAddTransaction = true }
+                        .accessibilityIdentifier("transactions-add")
+                }
             }
         }
         .toolbarVisibility(.hidden, for: .tabBar)

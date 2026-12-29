@@ -103,7 +103,7 @@ struct DateRangePickerSheet: View {
         }
         .tint(SpendyColors.textPrimary)
         .modifier(SpendySheetAppearance())
-        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(230)])
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(230), .large])
         .presentationDragIndicator(.visible)
     }
 }

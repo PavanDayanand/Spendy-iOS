@@ -55,10 +55,13 @@ struct SpendingPeriodFilterSheet: View {
 
     var body: some View {
         NavigationStack {
-            SpendingMonthPicker(month: $month, latestDate: referenceDate)
-                .frame(height: 168)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 16)
+            ScrollView {
+                SpendingMonthPicker(month: $month, latestDate: referenceDate)
+                    .frame(height: 168)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 16)
+            }
+            .scrollBounceBehavior(.basedOnSize)
                 .navigationTitle("Select Month")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -73,7 +76,7 @@ struct SpendingPeriodFilterSheet: View {
         }
         .tint(SpendyColors.textPrimary)
         .modifier(SpendySheetAppearance())
-        .presentationDetents([.height(240)])
+        .presentationDetents([.height(240), .large])
         .presentationDragIndicator(.visible)
     }
 }
